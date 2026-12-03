@@ -1,0 +1,49 @@
+/* Kraken console typography: Space Grotesk (headings, big numbers), IBM Plex Sans (text) and JetBrains Mono (times, ids, payloads).
+   Font files are bundled in /static/fonts so the console works offline. */
+@font-face{font-family:"Space Grotesk";src:url("/static/fonts/space-grotesk-latin-500-normal.woff2") format("woff2");font-weight:500;font-style:normal;font-display:swap;}
+@font-face{font-family:"Space Grotesk";src:url("/static/fonts/space-grotesk-latin-600-normal.woff2") format("woff2");font-weight:600;font-style:normal;font-display:swap;}
+@font-face{font-family:"Space Grotesk";src:url("/static/fonts/space-grotesk-latin-700-normal.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap;}
+@font-face{font-family:"IBM Plex Sans";src:url("/static/fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap;}
+@font-face{font-family:"IBM Plex Sans";src:url("/static/fonts/ibm-plex-sans-latin-500-normal.woff2") format("woff2");font-weight:500;font-style:normal;font-display:swap;}
+@font-face{font-family:"IBM Plex Sans";src:url("/static/fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2");font-weight:600;font-style:normal;font-display:swap;}
+@font-face{font-family:"IBM Plex Sans";src:url("/static/fonts/ibm-plex-sans-latin-700-normal.woff2") format("woff2");font-weight:700;font-style:normal;font-display:swap;}
+@font-face{font-family:"IBM Plex Sans";src:url("/static/fonts/ibm-plex-sans-latin-400-italic.woff2") format("woff2");font-weight:400;font-style:italic;font-display:swap;}
+@font-face{font-family:"JetBrains Mono";src:url("/static/fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2");font-weight:400;font-style:normal;font-display:swap;}
+@font-face{font-family:"JetBrains Mono";src:url("/static/fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2");font-weight:500;font-style:normal;font-display:swap;}
+
+:root { --f-head:"Space Grotesk", "Segoe UI", Arial, sans-serif; --f-body:"IBM Plex Sans", "Segoe UI", Arial, sans-serif; --f-mono:"JetBrains Mono", Consolas, monospace; }
+body, button, input, select, textarea { font-family:var(--f-body); }
+body { font-size:14px; line-height:1.5; -webkit-font-smoothing:antialiased; }
+
+/* headings: heading family, bold */
+h1, h2, h3, h4, .topbar h1, .card-h h3, .dcard h3, .panel h2, .banner h2, .livebox h3, .sidebar .brand,
+.split-card h3, .stack-layer .title, .tt, .kt .v, .kpi .num, .tally-tile .num, .risk-score, .node .nm, .inc .kv b { font-family:var(--f-head); }
+.topbar h1 { font-size:23px; font-weight:700; letter-spacing:-.01em; }
+.card-h h3, .dcard h3, .livebox h3 { font-size:15.5px; font-weight:700; letter-spacing:-.005em; }
+.panel h2 { font-size:20px; font-weight:700; }
+.banner h2 { font-size:17px; font-weight:700; }
+.sidebar .brand { font-weight:700; letter-spacing:.14em; }
+
+/* big numbers: heavy, tabular so they line up */
+.kt .v, .kpi .num, .tally-tile .num { font-size:30px; font-weight:700; font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+
+/* small uppercase labels: semibold, tracked */
+.nav-group, table.t th, table.dtable th, .inc .lbl, .dash-section-title, .kpi .lbl, .tally-tile .lbl, .eyebrow, .topbar .crumb {
+  font-family:var(--f-body); font-size:11px; font-weight:600; letter-spacing:.09em; text-transform:uppercase; }
+
+/* body text */
+.nav-item { font-size:14px; font-weight:500; }
+.nav-item.active { font-weight:600; }
+.kt .l { font-size:13px; font-weight:500; }
+.card-h .s, .dsub, .panel-sub, .pg-sub, .help, .dash-sub { font-size:13px; font-weight:400; }
+table.t td, table.dtable td { font-size:13px; }
+.fi .t { font-size:13.5px; font-weight:600; } .fi .m { font-size:12.5px; }
+.bd, .tag, .st, .badge { font-weight:600; letter-spacing:.01em; }
+
+/* italic: helper notes, empty states and quoted text only */
+.kt .n, .empty, .dash-foot, .pipe-legend, .note, .source-note, .msg .txt, .fi .w { font-style:italic; }
+.empty { font-size:13px; }
+
+/* monospace: times, ids, payloads */
+.mono, .fi .w, .tm, .console, code, pre, .scan-box, .msg span.mono { font-family:var(--f-mono); }
+.mono { font-size:12.5px; }
