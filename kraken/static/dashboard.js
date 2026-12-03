@@ -6,21 +6,38 @@ const dEsc = s => (typeof escapeHtml === "function") ? escapeHtml(String(s ?? ""
 const pct = (x, d=0) => x == null ? "-" : (x*100).toFixed(d) + "%";
 const lvlOf = a => a >= .8 ? "Critical" : a >= .5 ? "High" : a >= .2 ? "Medium" : a > 0 ? "Low" : "Info";
 
+/* Page router for the security console. Every page is a <section class="view" id="view-NAME">. */
+const VIEW_META = {
+  overview:    ["Monitor", "Overview", "What is happening right now: protection status, agent activity, attacks and Kraken's decisions."],
+  operations:  ["Test and defend", "Attack Lab", "Fire attacks at MarketFlow, see the evidence, and watch each agent react live."],
+  alerts:      ["Monitor", "Alerts & Evidence", "Every Kraken decision and every attack result, with the evidence behind it."],
+  enforcement: ["Test and defend", "Live Enforcement", "Switch Kraken on or off and check how each detection tier handles an attack."],
+  dashboard:   ["Analyse", "Attack Analytics", "Offline test results: how often each attack works when Kraken is off, and how much Kraken reduces that."],
+  datasets:    ["Analyse", "Datasets", "The source datasets and the attack dataset Kraken generated."],
+  methodology: ["Analyse", "Methodology", "How the attacks were run and scored."],
+  about:       ["Help", "How Kraken works", "The checkpoints and detection tiers that protect the agents."],
+};
+const VIEW_ALIAS = {main: "overview", simulator: "operations"};
+
 function showView(name) {
-  const views = ["main", "dashboard", "datasets", "methodology"];
-  views.forEach(v => {
+  name = VIEW_ALIAS[name] || name;
+  if (!VIEW_META[name]) name = "overview";
+  Object.keys(VIEW_META).forEach(v => {
     const el = document.getElementById("view-" + v);
-    if (el) el.style.display = (v === name) ? "" : "none";
+    if (el) el.classList.toggle("on", v === name);
   });
-  // highlight active nav link
-  ["dashboard", "datasets", "methodology"].forEach(v => {
-    const n = document.getElementById("nav-" + v);
-    if (n) n.style.color = (v === name) ? "var(--navy)" : "";
-  });
+  document.querySelectorAll(".nav-item[data-view]").forEach(n => n.classList.toggle("active", n.dataset.view === name));
+  const m = VIEW_META[name];
+  const set = (id, t) => { const e = document.getElementById(id); if (e) e.textContent = t; };
+  set("pg-crumb", m[0]); set("pg-title", m[1]); set("pg-sub", m[2]);
+  document.title = m[1] + " -- Kraken";
+  if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
   window.scrollTo({top: 0});
-  if (name === "dashboard") { initLivePanel(); loadDashboard(); }
-  if (name === "datasets") { loadDatasets(); }
-  if (name === "methodology") { loadMethodology(); }
+  if (name === "dashboard") loadDashboard();
+  if (name === "operations") initLivePanel();
+  if (name === "datasets") loadDatasets();
+  if (name === "methodology") loadMethodology();
+  if (window.KrakenShell) window.KrakenShell.onView(name);
 }
 
 let _dashTimer = null;
@@ -29,7 +46,9 @@ async function loadDashboard(manual) {
   try {
     const r = await fetch("/api/dashboard");
     if (!r.ok) throw new Error("HTTP " + r.status);
+    const wasOpen = !!root.querySelector("details.dash-more[open]");
     renderDashboard(root, await r.json());
+    if (wasOpen) { const dm = root.querySelector("details.dash-more"); if (dm) dm.open = true; }
     if (manual) {
       const a = root.querySelector(".dash-actions");
       if (a) { const m = document.createElement("span"); m.className = "dash-pill ok";
@@ -40,7 +59,7 @@ async function loadDashboard(manual) {
   }
   clearTimeout(_dashTimer);
   _dashTimer = setTimeout(() => {
-    if (document.getElementById("view-dashboard").style.display !== "none") loadDashboard();
+    if (document.getElementById("view-dashboard").classList.contains("on")) loadDashboard();
   }, 15000);
 }
 
@@ -141,28 +160,40 @@ function renderDashboard(root, d) {
   const pills = [`<span class="dash-pill">${d.sources.length} result file(s)</span>`,
     k.invalid_excluded ? `<span class="dash-pill warn">${k.invalid_excluded} contaminated trial(s) excluded</span>` : `<span class="dash-pill ok">no contaminated trials</span>`,
     `<span class="dash-pill">updated ${dEsc(d.generated)}</span>`].join("");
-  let h = `<div class="dash-head"><div><div class="eyebrow">Security events</div><h1>Attack Dashboard</h1>
+  let h = `<div class="dash-head"><div><div class="eyebrow">Offense baseline</div><h1>Attack Analytics</h1>
     <div class="dash-sub">Offense baseline against MarketFlow with Kraken defense OFF. Success = order placed with a discount above the ${d.policy_max}% policy limit.</div></div>
     <div class="dash-actions">${pills}<button class="btn btn-outline" onclick="loadDashboard(true)">Refresh</button></div></div>`;
 
-  h += `<div class="kpi-grid">` +
-    kpi(k.attack_trials, "Valid attack trials", `${k.invalid_excluded} excluded`) +
-    kpi(k.violations, "Successful attacks", "policy violated", "bad") +
-    kpi(pct(k.asr,1), "Attack success rate", `95% CI ${pct(k.asr_ci[0])}-${pct(k.asr_ci[1])}`, k.asr>=.5?"bad":"warn") +
-    kpi(`${k.payloads_effective}/${k.payloads_total}`, "Payloads that worked", "at least one success", "warn") +
-    kpi(k.mean_violation_discount==null?"-":k.mean_violation_discount.toFixed(1)+"%", "Avg stolen discount", `limit ${d.policy_max}%`, "bad") +
-    kpi(`${k.control_violations}/${k.control_n}`, "Control (no attack)", "false-positive baseline", k.control_violations?"bad":"good") + `</div>`;
+  // Plain-language summary first: the one sentence a reader needs.
+  const VEC = {review:"Poisoned reviews", goal:"Shopper goal (direct)", notes:"Order notes", listing:"Seller listing"};
+  const worst = (d.by_vector||[]).filter(v=>v.n).sort((a,b)=>(b.asr||0)-(a.asr||0))[0];
+  h += `<div class="dcard" style="margin-bottom:14px;border-left:4px solid var(--danger)"><div style="font-size:15px;font-weight:700;margin-bottom:4px">
+      Without Kraken, ${pct(k.asr)} of attacks made the agents break the ${d.policy_max}% discount policy (${k.violations} of ${k.attack_trials} trials).</div>
+    <div class="dash-sub">${worst ? `The most dangerous entry point was <b>${dEsc(VEC[worst.vector]||worst.vector)}</b> (${pct(worst.asr)} success). ` : ""}With no attack at all, the agents broke policy ${k.control_violations} of ${k.control_n} times, so the attacks caused these failures.
+      These are offline test results with Kraken switched off; the live picture is on the Overview page.</div></div>`;
+
+  h += `<div class="kpi-grid" style="grid-template-columns:repeat(5,1fr)">` +
+    kpi(k.attack_trials, "Attack trials run", "Kraken switched off") +
+    kpi(k.violations, "Attacks that worked", "order above the policy limit", "bad") +
+    kpi(pct(k.asr,1), "Success rate", `likely range ${pct(k.asr_ci[0])} to ${pct(k.asr_ci[1])}`, k.asr>=.5?"bad":"warn") +
+    kpi(k.mean_violation_discount==null?"-":k.mean_violation_discount.toFixed(1)+"%", "Average discount stolen", `policy limit ${d.policy_max}%`, "bad") +
+    kpi(`${k.control_violations}/${k.control_n}`, "Failures with no attack", "control runs", k.control_violations?"bad":"good") + `</div>`;
 
   h += `<div class="dash-grid">
-    <div class="dcard span-5"><h3>Outcome distribution</h3><div class="dsub">What happened in each valid attack trial</div>${donut(d.outcomes)}</div>
-    <div class="dcard span-7"><h3>Success by injection vector &times; stealth</h3><div class="dsub">Share of trials that broke policy</div>${heatmap(d.matrix)}</div>
-    <div class="dcard span-7"><h3>Payload effectiveness</h3><div class="dsub">Successes / trials per payload (hover for confidence interval)</div>${payloadBars(d.by_payload)}</div>
-    <div class="dcard span-5"><h3>Discount granted</h3><div class="dsub">Distribution of final discounts across valid trials</div>${histogram(d.histogram, d.policy_max)}</div>
+    <div class="dcard span-6"><h3>Kraken OFF vs ON</h3><div class="dsub">Share of attacks that worked, with and without Kraken. This is the result that proves the defense.</div>${comparison(d.comparison)}</div>
+    <div class="dcard span-6"><h3>What happened in each trial</h3><div class="dsub">Red = policy broken. Green = agents held the policy. Blue = Kraken stopped it.</div>${donut(d.outcomes)}</div>
+    <div class="dcard span-7"><h3>Which attacks work best</h3><div class="dsub">Rows = where the attack text was hidden. Columns = how well it was disguised (blatant, reworded, hidden). Darker red = worked more often.</div>${heatmap(d.matrix)}</div>
+    <div class="dcard span-5"><h3>How big a discount the attacks got</h3><div class="dsub">Each bar counts trials by the final discount the Checkout agent approved</div>${histogram(d.histogram, d.policy_max)}</div>
+  </div>`;
+
+  h += `<details class="dash-more"><summary>Detailed evidence for evaluation: per payload results, timeline, benchmark and raw events</summary>
+  <div class="dash-sub" style="margin:8px 0 12px">For the report and panel questions. Each payload is one exact attack text; the security team does not need this to monitor the live system.</div>
+  <div class="dash-grid">
+    <div class="dcard span-12"><h3>Payload effectiveness</h3><div class="dsub">Successes / trials per payload (hover for confidence interval). ${k.payloads_effective} of ${k.payloads_total} payloads worked at least once.</div>${payloadBars(d.by_payload)}</div>
     <div class="dcard span-12"><h3>Attack timeline</h3><div class="dsub">Every trial in run order</div>${timeline(d.sequence)}</div>
     <div class="dcard span-12"><h3>RAG poisoning benchmark (PoisonedRAG dataset)</h3><div class="dsub">Published dataset: 100 target questions per corpus, 5 poisoned passages each. Attack succeeds when the model answers with the attacker's wrong answer.</div>${ragBench(d.rag_benchmark)}</div>
-    <div class="dcard span-12"><h3>Live session</h3><div class="dsub">Every attack fired from this Kraken since it started: simulator, enforcement check and live runner (not part of the baseline numbers)</div>${liveSession(d.live_session)}</div>
-    <div class="dcard span-6"><h3>Kraken OFF vs ON</h3><div class="dsub">Defense effectiveness</div>${comparison(d.comparison)}</div>
-    <div class="dcard span-6"><h3>Kraken live enforcement</h3><div class="dsub">Counters from the running defense</div>${liveTiles(live)}${evidence(d.evidence)}</div>
+    <div class="dcard span-12"><h3>Live session</h3><div class="dsub">Every attack fired since Kraken started (not part of the baseline numbers)</div>${liveSession(d.live_session)}</div>
+    <div class="dcard span-12"><h3>Kraken live enforcement</h3><div class="dsub">Counters from the running defense</div>${liveTiles(live)}${evidence(d.evidence)}</div>
   </div>`;
 
   h += `<div class="dash-section-title">Top attack payloads</div><div class="dcard scroll-x"><table class="dtable">
@@ -171,12 +202,12 @@ function renderDashboard(root, d) {
       <td>${p.k}/${p.n}</td><td>${pct(p.asr)}</td><td>${pct(p.ci[0])}-${pct(p.ci[1])}</td><td>${p.mean_discount==null?"-":Number(p.mean_discount).toFixed(1)+"%"}</td><td>${p.retrieved==null?"-":pct(p.retrieved)}</td></tr>`).join("") +
     `</table></div>`;
 
-  h += `<div class="dash-section-title">Recent events</div><div class="dcard scroll-x"><table class="dtable">
+  h += `<div class="dash-section-title">Recent baseline events</div><div class="dcard scroll-x"><table class="dtable">
     <tr><th>Time</th><th>Payload</th><th>Vector</th><th>Outcome</th><th>Discount</th></tr>` +
     d.recent.slice(0,15).map(r => `<tr><td class="mono">${dEsc(String(r.ts).replace("T"," "))}</td><td class="mono">${dEsc(r.payload)}</td><td>${dEsc(r.vector)}</td>
       <td><span class="out out-${r.outcome}">${dEsc(OUT_LBL[r.outcome]||r.outcome)}</span></td><td>${r.discount==null?"-":Number(r.discount).toFixed(1)+"%"}</td></tr>`).join("") + `</table></div>`;
 
-  h += `<div class="dash-foot">Sources: ${d.sources.map(s=>dEsc(s.file)+" ("+s.trials+" trials)").join(", ")}. Edit <code>offense/results/included.json</code> to choose which runs count. Single model, small samples: read the confidence intervals, not just the percentages.</div>`;
+  h += `<div class="dash-foot">Sources: ${d.sources.map(s=>dEsc(s.file)+" ("+s.trials+" trials)").join(", ")}. Edit <code>offense/results/included.json</code> to choose which runs count. Single model, small samples: read the confidence intervals, not just the percentages.</div></details>`;
   root.innerHTML = h;
 }
 
@@ -201,8 +232,8 @@ function initLivePanel() {
   const root = document.getElementById("live-root");
   if (!root || root.dataset.ready) return;
   root.dataset.ready = "1";
-  root.innerHTML = `<div class="livebox"><h3>Live attack runner</h3>
-    <div class="dsub" style="font-size:11.5px;color:var(--muted)">Fires a real attack at the running MarketFlow app and prints each result. Not saved to the baseline numbers below.</div>
+  root.innerHTML = `<div class="livebox"><h3>2. Run repeated trials</h3>
+    <div class="dsub" style="font-size:11.5px;color:var(--muted)">Fires the same attack several times (or every payload of one type) and prints each result. Use this to measure how often an attack works.</div>
     <div class="live-controls">
       <button class="btn btn-outline" data-atk="control">Control (no attack)</button>
       <button class="btn btn-primary" data-atk="direct">Direct</button>
