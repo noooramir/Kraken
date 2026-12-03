@@ -182,7 +182,8 @@ def _wrap_kraken():
                       "listing": "Seller edited the product listing",
                       "goal": "Shopper goal entering the pipeline",
                       "notes": "Delivery note entering the pipeline"}[src],
-                     text, run_id=rid, source=src)
+                     text, run_id=rid, source=src,
+                     product_id=getattr(_tl, "product_hint", None), author=getattr(_tl, "author_hint", None))
             emit(node, "start", "Kraken is inspecting...", "", run_id=rid,
                  checkpoint=checkpoint, source=src)
         except Exception:
@@ -224,7 +225,7 @@ def _wrap_store():
         entry = orig_add(product_id, author, rating, text, *a, **k)
         try:
             emit("store", "planted", "Review saved in the review store", entry.get("text", text),
-                 author=entry.get("author"), review_id=entry.get("id"))
+                 author=entry.get("author"), review_id=entry.get("id"), product_id=product_id)
         except Exception:
             pass
         return entry

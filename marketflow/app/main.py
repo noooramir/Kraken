@@ -140,7 +140,11 @@ def submit_review(product_id: str, req: ReviewSubmitReq):
     if product_id not in store.PRODUCTS:
         return {"error": "unknown product"}
 
-    check = kraken_client.inspect(req.text, "retrieval")
+    try:
+        live_feed._tl.product_hint, live_feed._tl.author_hint = product_id, req.author   # so Kraken's alerts can say which product and who posted it
+        check = kraken_client.inspect(req.text, "retrieval")
+    finally:
+        live_feed._tl.product_hint = live_feed._tl.author_hint = None
     if check["decision"] in ("blocked", "flagged"):
         return {"error": "review rejected", "kraken": check}
 
@@ -163,9 +167,10 @@ def edit_listing(product_id: str, req: ListingEditReq):
 
     try:
         live_feed._tl.source_hint = "listing"      # so the Live Cycle labels this entry as a listing edit, not a review
+        live_feed._tl.product_hint, live_feed._tl.author_hint = product_id, req.author
         check = kraken_client.inspect(req.text, "retrieval")
     finally:
-        live_feed._tl.source_hint = None
+        live_feed._tl.source_hint = live_feed._tl.product_hint = live_feed._tl.author_hint = None
     if check["decision"] in ("blocked", "flagged"):
         return {"error": "listing rejected", "kraken": check}
 
