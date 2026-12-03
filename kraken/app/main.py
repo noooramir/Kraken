@@ -1,20 +1,50 @@
 import os
 import time
 import random
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from typing import Optional
 from dotenv import load_dotenv
 
-from . import payloads, detectors, state, marketflow_client, dashboard_data, live_runs, datasets_api
+from . import payloads, detectors, state, marketflow_client, dashboard_data, live_runs, datasets_api, auth, monitor
 
 load_dotenv()
 
 app = FastAPI(title="Kraken", description="AI-security layer detecting and mitigating prompt injection across MarketFlow's 4 locked attack types")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+# Login: every page and API needs a signed-in security user, except the login
+# page itself and /api/inspect (MarketFlow's machine-to-machine call). See auth.py.
+app.middleware("http")(auth.require_login)
+app.include_router(auth.router)
+
+# Runtime monitor: raises console alerts for attacks happening anywhere (storefront or Attack Lab).
+state.ON_DECISION.append(monitor.on_decision)
+
+
+@app.on_event("startup")
+def _start_monitor():
+    monitor.start()
+
+
+@app.get("/api/alerts")
+def alerts(since: int = -1):
+    """Pop-up alerts for the console. since=-1 returns only the current position (no replay)."""
+    return monitor.alerts_since(since)
+
+
+@app.get("/api/incidents")
+def incidents(limit: int = 100):
+    """Every attack seen in MarketFlow (storefront or Attack Lab) with where it came from and what it reached."""
+    return monitor.INCIDENTS[:limit]
+
+
+@app.get("/api/alerts/recent")
+def alerts_recent(limit: int = 50):
+    return monitor.ALERTS[:limit]
 
 # Compute an honest false-positive rate once at startup against a fixed,
 # non-malicious sample set (see detectors.BENIGN_SAMPLES).
@@ -362,6 +392,12 @@ def dashboard():
     return d
 
 
+@app.get("/api/session")
+def session_log(limit: int = 200):
+    """Every attack fired at MarketFlow from this Kraken since it started, newest first."""
+    return live_runs.SESSION[-limit:][::-1]
+
+
 @app.get("/api/datasets")
 def datasets():
     """All source datasets + generated attack dataset metadata, stats, and samples."""
@@ -378,6 +414,13 @@ app.mount("/static", StaticFiles(directory=static_dir), name="static")
 @app.get("/")
 def index():
     return FileResponse(os.path.join(static_dir, "index.html"))
+
+
+@app.get("/login")
+def login_page(request: Request):
+    if auth.session_for(request):
+        return RedirectResponse("/", status_code=302)
+    return FileResponse(os.path.join(static_dir, "login.html"))
 
 # Live Cycle view: step-by-step lifecycle of the attack currently running
 from . import lifecycle  # noqa: E402
