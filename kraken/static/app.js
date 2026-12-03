@@ -12,8 +12,9 @@ function escapeHtml(s) {
 }
 
 function scrollToId(id) {
-  if (typeof showView === "function") showView("main");
-  document.getElementById(id).scrollIntoView({behavior: "smooth", block: "start"});
+  // Old in-page anchors now map to their own console pages.
+  const page = {offense: "operations", defense: "enforcement", architecture: "about"}[id];
+  if (typeof showView === "function") showView(page || "overview");
 }
 
 /* ---------------- Header status ---------------- */

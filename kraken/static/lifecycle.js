@@ -376,7 +376,7 @@
   const origShowView = window.showView;
   window.showView = function (name) {
     const r = origShowView.apply(this, arguments);
-    if (name === "dashboard") inject(); else close();
+    if (name === "operations") inject(); else close();
     return r;
   };
 
