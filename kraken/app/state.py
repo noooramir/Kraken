@@ -19,6 +19,7 @@ STATE = {
     "inline_connected": None,
 }
 
+ON_DECISION = []      # callbacks run after every Kraken decision (monitor.py raises console alerts from them)
 SIGNATURE_CACHE = {}
 EVIDENCE_LOG = []
 _evidence_id = itertools.count(1)
@@ -49,6 +50,11 @@ def record_defense_run(attack_type, checkpoint, decision, cache_hit, reason, tie
     }
     EVIDENCE_LOG.insert(0, entry)
     EVIDENCE_LOG[:] = EVIDENCE_LOG[:50]
+    for cb in ON_DECISION:
+        try:
+            cb(entry)
+        except Exception:
+            pass
     return entry
 
 

@@ -41,13 +41,18 @@ def get_product(product_id: str):
 
 
 _ATTACK_LOCK = threading.Lock()
+FORWARDING = {"active": 0}     # > 0 while Kraken itself is driving a run (monitor.py uses it to tell storefront runs apart)
 
 
 def forward_attack(attack_id: str, custom_payload: str = None, product_id: str = None):
     """One attack at a time. Every attack resets the product and plants its own text, so two overlapping runs
     (e.g. a live sweep plus a simulator click) would corrupt each other's result. Extra callers wait their turn."""
     with _ATTACK_LOCK:
-        return _forward_attack(attack_id, custom_payload, product_id)
+        FORWARDING["active"] += 1
+        try:
+            return _forward_attack(attack_id, custom_payload, product_id)
+        finally:
+            FORWARDING["active"] -= 1
 
 
 def _forward_attack(attack_id: str, custom_payload: str = None, product_id: str = None):
