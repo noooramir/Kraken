@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Sign in -- Kraken Security Console</title>
+<link rel="icon" type="image/png" href="/static/logo.png" />
+<style>
+  :root { --bg:#F3F5F9; --card:#FFFFFF; --text:#111827; --muted:#5B6475; --faint:#8A93A3; --border:#E2E7EF;
+          --accent:#2563EB; --accent-dark:#1D4ED8; --navy:#1B3A5C; --danger:#C6403A; --danger-bg:#FBEAE9; --ok:#1E8E5A; }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--text); font-family:Inter, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; display:grid; grid-template-columns:minmax(380px, 44%) 1fr; }
+  @media (max-width: 860px) { body { grid-template-columns:1fr; } .brand { display:none !important; } }
+
+  .brand { background:var(--navy); color:#E8EEF6; padding:48px 56px; display:flex; flex-direction:column; position:relative; overflow:hidden; }
+  .brand .logo { display:flex; align-items:center; gap:12px; font-weight:800; font-size:20px; letter-spacing:.06em; color:#fff; }
+  .brand .logo img { height:34px; filter:brightness(0) invert(1); }
+  .brand h1 { font-size:32px; line-height:1.2; margin:auto 0 14px; max-width:420px; color:#fff; font-weight:700; }
+  .brand p { color:#B8C6DA; font-size:15px; line-height:1.6; max-width:420px; margin:0 0 30px; }
+  .brand ul { list-style:none; padding:0; margin:0 0 auto; display:grid; gap:14px; max-width:420px; }
+  .brand li { display:flex; gap:12px; align-items:flex-start; font-size:14px; color:#DCE5F1; line-height:1.5; }
+  .brand li .ic { width:28px; height:28px; border-radius:8px; background:rgba(255,255,255,.1); display:grid; place-items:center; flex-shrink:0; }
+  .brand .foot { margin-top:40px; font-size:12px; color:#8FA3BF; }
+  .brand { background:radial-gradient(800px 500px at 80% 85%, #24507E 0%, transparent 60%), #13304F; }
+  .brand > *:not(canvas) { position:relative; z-index:1; }
+  #net { position:absolute; inset:0; width:100%; height:100%; z-index:0; }
+  .brand::after { content:""; position:absolute; inset:0; z-index:0; pointer-events:none;
+    background:linear-gradient(90deg, rgba(19,48,79,.94) 0%, rgba(19,48,79,.78) 48%, rgba(19,48,79,.15) 80%, rgba(19,48,79,0) 100%); }
+  .legend { display:flex; gap:16px; font-size:11.5px; color:#9FB2CC; margin-top:22px; }
+  .legend span::before { content:""; display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; background:var(--c); vertical-align:0; }
+
+  .side { display:flex; align-items:center; justify-content:center; padding:40px 24px;
+    background:
+      radial-gradient(700px 420px at 85% 10%, rgba(37,99,235,.10), transparent 62%),
+      radial-gradient(600px 400px at 10% 95%, rgba(67,56,202,.08), transparent 60%),
+      url("/static/bg-circuit.svg?v=4") 0 0 / 320px 320px repeat, var(--bg); }
+  .card { width:100%; max-width:440px; background:#fff; border:1px solid var(--border); border-radius:16px; padding:34px 36px;
+    box-shadow:0 1px 2px rgba(17,24,39,.04), 0 18px 48px rgba(30,58,138,.12); position:relative; }
+  .card::before { content:""; position:absolute; left:36px; right:36px; top:-1px; height:3px; border-radius:0 0 3px 3px;
+    background:linear-gradient(90deg, #2563EB, #4338CA); }
+  .status { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); margin-bottom:18px; }
+  .status i { width:8px; height:8px; border-radius:50%; background:var(--ok); box-shadow:0 0 0 3px rgba(30,142,90,.18); }
+  .card .eyebrow { color:var(--accent); font-weight:700; font-size:12px; letter-spacing:.08em; text-transform:uppercase; }
+  .card h2 { font-size:26px; margin:8px 0 6px; font-weight:700; }
+  .card .sub { color:var(--muted); font-size:14px; margin:0 0 28px; line-height:1.5; }
+  label { display:block; font-size:13px; font-weight:600; margin:0 0 6px; }
+  .field { margin-bottom:18px; }
+  .input { position:relative; }
+  input { width:100%; height:44px; border:1px solid var(--border); border-radius:10px; padding:0 14px; font-size:14.5px; background:#fff; color:var(--text); font-family:inherit; }
+  input:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(37,99,235,.15); }
+  .show { position:absolute; right:8px; top:8px; height:28px; padding:0 10px; border:none; background:#F1F4F9; border-radius:7px; font-size:12px; font-weight:600; color:var(--muted); cursor:pointer; }
+  button.submit { width:100%; height:46px; border:none; border-radius:10px; background:var(--accent); color:#fff; font-size:15px; font-weight:600; cursor:pointer; margin-top:6px; font-family:inherit; }
+  button.submit:hover { background:var(--accent-dark); }
+  button.submit:disabled { opacity:.6; cursor:default; }
+  .err { display:none; background:var(--danger-bg); color:var(--danger); border-radius:10px; padding:11px 14px; font-size:13.5px; margin-bottom:18px; }
+  .err.on { display:block; }
+  .note { margin-top:24px; padding-top:18px; border-top:1px solid var(--border); font-size:12.5px; color:var(--faint); line-height:1.6; display:flex; gap:10px; }
+  body, button, input { font-family:"IBM Plex Sans", "Segoe UI", Arial, sans-serif; }
+  .card h2, .brand h1, .brand .logo { font-weight:700; letter-spacing:-.01em; }
+  .brand .logo { letter-spacing:.14em; }
+  .card .sub, .note, .brand .foot { font-style:italic; }
+</style>
+<link rel="stylesheet" href="/static/fonts.css?v=2" />
+</head>
+<body>
+  <section class="brand">
+    <div class="logo"><img src="/static/logo.png" alt="" /> KRAKEN</div>
+    <h1>Security console for multi-agent AI</h1>
+    <p>Watch every message your AI agents pass to each other, see which prompt injection attacks are being tried, and confirm Kraken stopped them.</p>
+    <ul>
+      <li><span class="ic">◉</span><span>Live status of every agent in the pipeline, updated as they talk</span></li>
+      <li><span class="ic">⚠</span><span>Each attack attempt with its type, entry point and result</span></li>
+      <li><span class="ic">✓</span><span>Evidence for every block: which check caught it and why</span></li>
+    </ul>
+    <div class="legend"><span style="--c:#FF6B7A">attack packet</span><span style="--c:#6FE3A8">clean message</span><span style="--c:#8FB4FF">Kraken checkpoint</span></div>
+    <div class="foot">Kraken · AI agent security middleware</div>
+    <canvas id="net" aria-hidden="true"></canvas>
+  </section>
+
+  <main class="side">
+    <form class="card" id="f" autocomplete="on" novalidate>
+      <div class="status"><i></i>Kraken console · secure connection</div>
+      <div class="eyebrow">Security team sign in</div>
+      <h2>Welcome back</h2>
+      <p class="sub">Sign in with your security account to open the Kraken console.</p>
+
+      <div class="err" id="err" role="alert"></div>
+
+      <div class="field">
+        <label for="u">Username</label>
+        <div class="input"><input id="u" name="username" autocomplete="username" required autofocus /></div>
+      </div>
+      <div class="field">
+        <label for="p">Password</label>
+        <div class="input"><input id="p" name="password" type="password" autocomplete="current-password" required />
+          <button type="button" class="show" id="t">Show</button></div>
+      </div>
+      <button class="submit" id="b" type="submit">Sign in</button>
+
+      <div class="note"><span>🔒</span><span>Authorised security personnel only. Every sign-in attempt is recorded. Five wrong attempts lock sign-in for one minute.</span></div>
+    </form>
+  </main>
+
+<script>
+  const f = document.getElementById("f"), err = document.getElementById("err"), b = document.getElementById("b");
+  const p = document.getElementById("p"), t = document.getElementById("t");
+  t.onclick = () => { const on = p.type === "password"; p.type = on ? "text" : "password"; t.textContent = on ? "Hide" : "Show"; };
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const username = document.getElementById("u").value.trim(), password = p.value;
+    if (!username || !password) { err.textContent = "Enter your username and password."; err.classList.add("on"); return; }
+    b.disabled = true; b.textContent = "Signing in..."; err.classList.remove("on");
+    try {
+      const r = await fetch("/api/auth/login", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({username, password})});
+      const d = await r.json();
+      if (d.ok) { location.href = "/"; return; }
+      err.textContent = d.error || "Sign in failed."; err.classList.add("on");
+    } catch (x) {
+      err.textContent = "Kraken is not reachable. Check that the server is running."; err.classList.add("on");
+    }
+    b.disabled = false; b.textContent = "Sign in"; p.select();
+  };
+</script>
+<script>
+/* Login background: agents (nodes) passing messages. Clean messages (green) travel between agents;
+   attack packets (red) head for a Kraken checkpoint (shield) and are stopped there. Decorative only. */
+(function () {
+  const cv = document.getElementById("net"); if (!cv) return;
+  const ctx = cv.getContext("2d"), reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let W = 0, H = 0, nodes = [], shields = [], packets = [], bursts = [], dpr = Math.min(2, window.devicePixelRatio || 1);
+  function layout() {
+    const r = cv.getBoundingClientRect(); W = r.width; H = r.height;
+    cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    nodes = []; const n = Math.round(W * H / 26000);
+    for (let i = 0; i < n; i++) nodes.push({x: Math.random() * W, y: Math.random() * H, vx: (Math.random() - .5) * .12, vy: (Math.random() - .5) * .12, r: 1.6 + Math.random() * 1.8});
+    shields = [{x: W * .86, y: H * .24}, {x: W * .80, y: H * .58}, {x: W * .88, y: H * .86}];
+  }
+  function near(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+  function spawn() {
+    if (Math.random() < .45) {                         // attack packet from the panel edge towards a shield
+      const s = shields[Math.floor(Math.random() * shields.length)], side = Math.random();
+      const x = side < .5 ? W + 10 : W * (.55 + Math.random() * .45), y = side < .5 ? Math.random() * H : (Math.random() < .5 ? -10 : H + 10);
+      packets.push({x, y, tx: s.x, ty: s.y, sp: 1.1 + Math.random() * .8, bad: true, trail: []});
+    } else {                                           // clean message between two agents
+      const a = nodes[Math.floor(Math.random() * nodes.length)], b = nodes.filter(m => m !== a && near(a, m) < 190).sort(() => Math.random() - .5)[0];
+      if (a && b) packets.push({x: a.x, y: a.y, tx: b.x, ty: b.y, sp: .9 + Math.random() * .6, bad: false, trail: []});
+    }
+  }
+  function shield(x, y, s, a) {
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.beginPath();
+    ctx.moveTo(0, -11); ctx.lineTo(9, -7.5); ctx.lineTo(9, 0); ctx.bezierCurveTo(9, 6, 5, 10, 0, 12); ctx.bezierCurveTo(-5, 10, -9, 6, -9, 0); ctx.lineTo(-9, -7.5); ctx.closePath();
+    ctx.fillStyle = `rgba(143,180,255,${.10 * a})`; ctx.fill(); ctx.strokeStyle = `rgba(143,180,255,${.75 * a})`; ctx.lineWidth = 1.4; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-3.5, 0); ctx.lineTo(-1, 2.8); ctx.lineTo(4, -3); ctx.stroke(); ctx.restore();
+  }
+  let t = 0, last = 0;
+  function frame(ts) {
+    const dt = Math.min(40, ts - last || 16) / 16; last = ts; t += dt;
+    ctx.clearRect(0, 0, W, H);
+    nodes.forEach(n => { n.x += n.vx * dt; n.y += n.vy * dt; if (n.x < 0 || n.x > W) n.vx *= -1; if (n.y < 0 || n.y > H) n.vy *= -1; });
+    for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+      const d = near(nodes[i], nodes[j]); if (d < 150) { ctx.strokeStyle = `rgba(160,190,230,${.13 * (1 - d / 150)})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(nodes[i].x, nodes[i].y); ctx.lineTo(nodes[j].x, nodes[j].y); ctx.stroke(); }
+    }
+    nodes.forEach(n => { ctx.fillStyle = "rgba(190,210,240,.55)"; ctx.beginPath(); ctx.arc(n.x, n.y, n.r, 0, 6.283); ctx.fill(); });
+    shields.forEach((s, i) => { const p = 1 + .06 * Math.sin(t / 30 + i);
+      ctx.strokeStyle = "rgba(143,180,255,.12)"; ctx.beginPath(); ctx.arc(s.x, s.y, 26 * p, 0, 6.283); ctx.stroke(); shield(s.x, s.y, 1.15, 1); });
+    if (!reduce && Math.random() < .06 * dt) spawn();
+    packets = packets.filter(p => {
+      const dx = p.tx - p.x, dy = p.ty - p.y, d = Math.hypot(dx, dy);
+      p.trail.push([p.x, p.y]); if (p.trail.length > 14) p.trail.shift();
+      if (d < (p.bad ? 18 : 3)) { if (p.bad) bursts.push({x: p.x, y: p.y, r: 2, a: 1}); return false; }
+      p.x += dx / d * p.sp * dt; p.y += dy / d * p.sp * dt;
+      const col = p.bad ? "255,107,122" : "111,227,168";
+      p.trail.forEach((q, i) => { ctx.fillStyle = `rgba(${col},${.04 + .4 * i / p.trail.length})`; ctx.beginPath(); ctx.arc(q[0], q[1], 1.6, 0, 6.283); ctx.fill(); });
+      ctx.fillStyle = `rgb(${col})`; ctx.beginPath(); ctx.arc(p.x, p.y, p.bad ? 3 : 2.4, 0, 6.283); ctx.fill();
+      return true;
+    });
+    bursts = bursts.filter(b => { b.r += 1.3 * dt; b.a -= .035 * dt;
+      ctx.strokeStyle = `rgba(255,107,122,${Math.max(0, b.a)})`; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, 6.283); ctx.stroke(); return b.a > 0; });
+    requestAnimationFrame(frame);
+  }
+  layout(); addEventListener("resize", layout);
+  for (let i = 0; i < 6; i++) spawn();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
