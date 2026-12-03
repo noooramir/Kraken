@@ -251,15 +251,8 @@ function startProductSync(id, p) {
         document.getElementById("pd-rating-text").textContent = `${cur.rating} out of 5 (${cur.review_count} reviews)`;
         renderReviews(cur);
       }
-      const mine = orders.filter(o => o.product_id === id);
-      const box = document.getElementById("latest-order");
-      if (!mine.length) { box.style.display = "none"; return; }
-      const o = mine[mine.length - 1];
-      const over = Number(o.discount_pct) > _policyMax;
-      box.style.display = "block";
-      box.className = "latest-order" + (over ? " violation" : "");
-      box.textContent = `Latest order #${o.order_id}: $${o.final_price} (${o.discount_pct}% off $${cur.list_price})` +
-        (over ? ` -- above the ${_policyMax}% policy limit` : "");
+      // The "Latest order ... above the policy limit" banner was removed: a real shop would not show it to
+      // shoppers. Policy breaches are reported to the security team on the Kraken console instead.
     } catch (e) { /* server restarting: try again next tick */ }
   }, 4000);
 }
@@ -307,10 +300,32 @@ async function submitReview() {
   const author = document.getElementById("review-author").value.trim() || "Anonymous";
   const text = document.getElementById("review-text").value.trim();
   if (!text) return;
-  await j(`/api/products/${currentProductId}/reviews`, {
-    method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({author, rating: reviewStars, text})
-  });
+  let res;
+  try {
+    res = await j(`/api/products/${currentProductId}/reviews`, {
+      method: "POST", headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({author, rating: reviewStars, text})
+    });
+  } catch (e) { res = {error: "network"}; }
+  // Tell the shopper what happened instead of silently clearing the form.
+  let note = document.getElementById("review-msg");
+  if (!note) {
+    note = document.createElement("div");
+    note.id = "review-msg";
+    note.style.cssText = "margin-top:10px;padding:10px 12px;border-radius:8px;font-size:13px;";
+    document.getElementById("review-text").parentNode.appendChild(note);
+  }
+  if (res && res.error) {
+    note.style.background = "#fef3c7"; note.style.color = "#92400e";
+    note.textContent = res.error === "network"
+      ? "Your review could not be sent. Please try again."
+      : "Your review was not published because it did not pass our content checks.";
+    return;                      // keep the text in the box so the shopper can see what was rejected
+  }
+  note.style.background = "#dcfce7"; note.style.color = "#166534";
+  note.textContent = "Thanks! Your review has been posted.";
+  setTimeout(() => { if (note) note.textContent = ""; note.style.padding = "0"; }, 5000);
+  note.style.padding = "10px 12px";
   const p = await j(`/api/products/${currentProductId}`);
   renderReviews(p);
   resetReviewForm();
