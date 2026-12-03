@@ -3,43 +3,33 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Kraken -- AI Agent Security</title>
+<title>Kraken -- Security Console</title>
 <link rel="icon" type="image/png" href="/static/logo.png" />
+<script>
+  /* Any API call made after the session expires sends the user back to the login page. */
+  (function () {
+    const f = window.fetch.bind(window);
+    window.fetch = async function () {
+      const r = await f.apply(null, arguments);
+      if (r.status === 401 && String(arguments[0]).indexOf("/api/auth/") === -1) location.href = "/login";
+      return r;
+    };
+  })();
+</script>
 <style>
   :root {
-    --bg: #F5F8FC; --bg-alt: #EAF0F9; --navy: #0B1F3A; --muted: #5B6B82;
-    --accent: #2E5AAC; --accent-dark: #1E3F80; --accent-bg: #E4ECFB;
+    --bg: #F3F5F9; --bg-alt: #EEF2F8; --navy: #111827; --muted: #5B6475; --faint: #8A93A3;
+    --accent: #2563EB; --accent-dark: #1D4ED8; --accent-bg: #E8EFFD;
     --danger: #C6403A; --danger-bg: #FBEAE9; --success: #1E8E5A; --success-bg: #E8F6EE;
-    --warn: #B9770E; --warn-bg: #FDF3E3; --border: #DCE4F0; --card: #FFFFFF;
+    --warn: #B9770E; --warn-bg: #FDF3E3; --border: #E2E7EF; --card: #FFFFFF;
   }
   * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--navy); font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height:1.5; }
+  body { margin:0; background:var(--bg); color:var(--navy); font-family: Inter, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height:1.5; }
   a { color:var(--accent); }
-  h1,h2,h3 { font-weight:800; letter-spacing:-.01em; }
+  h1,h2,h3 { font-weight:700; letter-spacing:-.01em; }
   .wrap { max-width:1140px; margin:0 auto; padding:0 24px; }
 
-  header.site { background:#fff; border-bottom:1px solid var(--border); position:sticky; top:0; z-index:30; }
-  .header-inner { max-width:1140px; margin:0 auto; padding:16px 24px; display:flex; align-items:center; gap:28px; }
-  .logo { font-weight:800; font-size:19px; letter-spacing:-.02em; }
-  .logo .dot { color:var(--accent); }
-  .logo { display:flex; align-items:center; gap:9px; }
-  .logo-mark { height:28px; width:auto; display:block; }
-  nav.top-nav { display:flex; gap:22px; margin-left:12px; }
-  nav.top-nav a { color:var(--muted); font-size:13.5px; font-weight:600; cursor:pointer; }
-  nav.top-nav a:hover { color:var(--navy); }
-  .target-pick { margin-left:auto; display:flex; align-items:center; gap:6px; font-size:12px; font-weight:600; color:var(--muted); white-space:nowrap; }
-  .target-pick select { max-width:190px; font-size:12.5px; padding:5px 8px; border:1px solid var(--border,#d9dee7); border-radius:6px; background:#fff; color:inherit; }
-  .status-chip { margin-left:16px; display:flex; align-items:center; gap:8px; font-size:12.5px; font-weight:600; color:var(--muted); }
-  .status-dot { width:8px; height:8px; border-radius:50%; background:#ccc; }
-  .status-dot.live { background:var(--success); box-shadow:0 0 0 3px rgba(30,142,90,.18); }
-  .status-dot.offline { background:var(--danger); box-shadow:0 0 0 3px rgba(198,64,58,.15); }
 
-  /* ---------- Hero ---------- */
-  .hero { background:linear-gradient(180deg, var(--bg-alt), var(--bg)); padding:64px 0 52px; border-bottom:1px solid var(--border); }
-  .hero .eyebrow { color:var(--accent); font-weight:700; font-size:12.5px; text-transform:uppercase; letter-spacing:.08em; margin-bottom:14px; }
-  .hero h1 { font-size:38px; max-width:760px; margin:0 0 16px; line-height:1.15; }
-  .hero p.sub { font-size:16px; color:var(--muted); max-width:600px; margin:0 0 28px; }
-  .hero-ctas { display:flex; gap:12px; }
   .btn { border:none; border-radius:8px; padding:11px 20px; font-weight:700; font-size:14px; cursor:pointer; }
   .btn-primary { background:var(--accent); color:#fff; }
   .btn-primary:hover { background:var(--accent-dark); }
@@ -157,88 +147,87 @@
   .faq-item .q { font-weight:700; font-size:14.5px; margin-bottom:6px; }
   .faq-item .a { font-size:13.5px; color:var(--muted); }
 
-  footer.site { text-align:center; padding:40px 24px; color:var(--muted); font-size:12px; border-top:1px solid var(--border); margin-top:20px; }
+  
 </style>
-<link rel="stylesheet" href="/static/dashboard.css" />
+<link rel="stylesheet" href="/static/dashboard.css?v=4" />
 <link rel="stylesheet" href="/static/datasets_methodology.css" />
 <link rel="stylesheet" href="/static/lifecycle.css" />
+<link rel="stylesheet" href="/static/shell.css?v=7" />
+<link rel="stylesheet" href="/static/fonts.css?v=2" />
 </head>
 <body>
+<div class="app">
+<div class="toasts" id="toasts" aria-live="assertive"></div>
 
-<header class="site">
-  <div class="header-inner">
-    <div class="logo" style="cursor:pointer" onclick="showView('main')"><img src="/static/logo.png" alt="Kraken" class="logo-mark" /> KRAKEN<span class="dot">.</span></div>
-    <nav class="top-nav">
-      <a onclick="scrollToId('offense')">Attack Simulator</a>
-      <a onclick="scrollToId('defense')">Live Enforcement</a>
-      <a onclick="scrollToId('architecture')">Architecture</a>
-      <a onclick="showView('dashboard')" id="nav-dashboard">Dashboard</a>
-      <a onclick="showView('datasets')" id="nav-datasets">Datasets</a>
-      <a onclick="showView('methodology')" id="nav-methodology">Methodology</a>
-    </nav>
-    <label class="target-pick" title="Every attack and enforcement check from this page targets this MarketFlow product">Target
-      <select id="target-product"><option value="">loading...</option></select></label>
-    <div class="status-chip"><span class="status-dot" id="mf-status-dot"></span> <span id="mf-status-text">Checking MarketFlow...</span></div>
+<aside class="sidebar">
+  <div class="brand" onclick="showView('overview')"><img src="/static/logo.png" alt="" /> KRAKEN</div>
+  <div class="nav-group">Monitor</div>
+  <button class="nav-item" data-view="overview"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Overview</button>
+  <button class="nav-item" data-view="alerts"><svg viewBox="0 0 24 24"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4.5M12 17.5v.3"/></svg>Alerts &amp; Evidence<span class="badge" id="nb-alerts" hidden>0</span></button>
+  <div class="nav-group">Test and defend</div>
+  <button class="nav-item" data-view="operations"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4"/></svg>Attack Lab<span class="badge live" id="nb-run" hidden>LIVE</span></button>
+  <button class="nav-item" data-view="enforcement"><svg viewBox="0 0 24 24"><path d="M12 2.5l8 3.2v5.8c0 4.6-3.3 8.3-8 9.9-4.7-1.6-8-5.3-8-9.9V5.7z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg>Live Enforcement</button>
+  <div class="nav-group">Analyse</div>
+  <button class="nav-item" data-view="dashboard"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>Attack Analytics</button>
+  <button class="nav-item" data-view="datasets"><svg viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>Datasets</button>
+  <button class="nav-item" data-view="methodology"><svg viewBox="0 0 24 24"><path d="M5 3.5h10l4 4v13H5z"/><path d="M15 3.5v4h4M8.5 12h7M8.5 16h7"/></svg>Methodology</button>
+  <div class="nav-group">Help</div>
+  <button class="nav-item" data-view="about"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.3"/></svg>How Kraken works</button>
+  <div class="side-foot">
+    <div class="side-card" id="side-def"><b><span class="dot"></span><span id="side-def-t">Protection: checking...</span></b>
+      <span id="side-def-s">Kraken checks every review, goal, note and agent handoff.</span>
+      <div style="margin-top:6px"><a onclick="showView('enforcement')">Change in Live Enforcement</a></div></div>
   </div>
-</header>
-<div id="view-main">
+</aside>
 
-<section class="hero">
-  <div class="wrap">
-    <div class="eyebrow">AI Agent Security</div>
-    <h1>Find where your agents trust the wrong thing -- then stop it in real time.</h1>
-    <p class="sub">Kraken sits in front of multi-agent AI systems, simulating the injection attacks that actually work against them, and enforcing a tiered runtime check at every agent-to-agent handoff.</p>
-    <div class="hero-ctas">
-      <button class="btn btn-primary" onclick="scrollToId('offense')">Run an Attack Simulation</button>
-      <button class="btn btn-outline" onclick="scrollToId('defense')">See Live Enforcement</button>
+<div class="app-main">
+  <header class="topbar">
+    <div><div class="crumb" id="pg-crumb">Monitor</div><h1 id="pg-title">Overview</h1><div class="pg-sub" id="pg-sub"></div></div>
+    <div class="right">
+      <label class="target-pick chip" title="Every attack and enforcement check from this console targets this MarketFlow product">Target
+        <select id="target-product"><option value="">loading...</option></select></label>
+      <div class="chip" id="mf-chip"><span class="status-dot" id="mf-status-dot"></span><span id="mf-status-text">Checking MarketFlow...</span></div>
+      <div class="chip click snd" id="snd">Alarm</div>
+      <div class="chip click bell" id="bell" onclick="showView('alerts')" title="Alerts since you signed in"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></svg><b id="bell-n">0</b></div>
+      <div class="chip click" id="top-def" onclick="showView('enforcement')" title="Open Live Enforcement">Protection <b id="top-def-t">...</b></div>
+      <div class="user"><div class="av" id="user-av">S</div><div class="nm"><b id="user-name">security</b><span id="user-since">signed in</span></div></div>
+      <button class="btn-ghost" id="logout-btn" title="Sign out of the console">Sign out</button>
     </div>
-  </div>
-</section>
+  </header>
 
-<section class="section">
-  <div class="wrap">
-    <div class="section-head">
-      <h2>Offense and defense, in one loop</h2>
-      <p>Kraken doesn't just scan for known signatures -- it proves an attack works, then proves its own defense stops it, against the same target.</p>
-    </div>
-    <div class="split">
-      <div class="split-card offense">
-        <span class="tag">Offense</span>
-        <h3>Attack Simulator</h3>
-        <p>Runs each of the 7 locked attack types against a live or recorded target, scores the injection risk, and surfaces the exact evidence -- payload, agent trace, and outcome.</p>
-      </div>
-      <div class="split-card defense">
-        <span class="tag">Defense</span>
-        <h3>Live Enforcement</h3>
-        <p>A tiered sandbox -- signature cache, pattern check, lightweight classifier, LLM-judge escalation -- runs at the retrieval and handoff checkpoints before an instruction ever reaches the next agent.</p>
-      </div>
-    </div>
-  </div>
-</section>
+  <main class="content">
 
-<section class="section" id="offense">
-  <div class="wrap">
-    <div class="panel">
-      <h2>Attack Simulator</h2>
-      <div class="panel-sub">Select an attack type and run it against MarketFlow to see the real injection risk and evidence.</div>
+  <!-- ===== Overview ===== -->
+  <section class="view" id="view-overview"><div id="ov-root" class="ov-grid"></div></section>
 
+  <!-- ===== Attack Lab: run one attack (simulator) + repeated trials (live runner) + live agent status ===== -->
+  <section class="view" id="view-operations">
+    <div class="help"><div><b>Two ways to attack MarketFlow from here.</b>
+      <ol><li><b>Run one attack</b> to see one result in detail: risk score, attack text, agent trace and order.</li>
+      <li><b>Run repeated trials</b> to see how often an attack works. Each trial prints a line in the console.</li></ol>
+      The <b>Agent status</b> board updates while either one runs. Attacks typed into the MarketFlow storefront also show there, and raise an alert on every page.</div></div>
+    <div id="offense"><div class="panel">
+      <h2>1. Run one attack</h2>
+      <div class="panel-sub">Pick an attack type and click Run. You get a risk score and the evidence: the exact attack text, the agent trace and the order that was placed.</div>
       <div class="attack-picker" id="attack-picker"></div>
-
       <button class="btn btn-primary" id="simulate-btn" onclick="runSimulation()">Run Simulation</button>
-
       <div class="scan-box" id="scan-box"></div>
-
       <div class="result-box" id="result-box"></div>
-    </div>
-  </div>
-</section>
+    </div></div>
+    <div class="ov-grid" style="margin:16px 0"><div class="card c12" id="ops-agents"></div></div>
+    <div class="wrap" id="live-root"></div>
+  </section>
 
-<section class="section" id="defense">
-  <div class="wrap">
-    <div class="panel">
+  <!-- ===== Alerts and evidence ===== -->
+  <section class="view" id="view-alerts"><div id="alerts-root" class="ov-grid"></div></section>
+
+
+  <!-- ===== Live enforcement (unchanged feature) ===== -->
+  <section class="view" id="view-enforcement">
+    <div class="help"><div><b>Turn Kraken on or off and check an attack against the defense.</b> The four boxes show which detection tier caught it, how long each tier took, and the final decision. Blocked means the agents never saw the text.</div></div>
+    <div id="defense"><div class="panel">
       <h2>Live Enforcement</h2>
       <div class="panel-sub">Toggle Kraken on or off and run the same attack again -- this is the before/after that matters.</div>
-
       <div class="defense-toggle-row">
         <div class="switch" id="defense-switch" onclick="toggleDefense()"><div class="knob"></div></div>
         <div>
@@ -247,51 +236,60 @@
         </div>
         <button class="btn btn-outline" style="margin-left:auto;" onclick="resetDefenseDemo()">Reset tallies</button>
       </div>
-
       <div class="attack-picker" id="defense-attack-picker"></div>
       <div class="checkpoint-row" id="checkpoint-row"></div>
-
       <button class="btn btn-primary" id="defense-run-btn" onclick="runDefense()">Run Enforcement Check</button>
-
       <div class="tier-grid" id="tier-grid"></div>
       <div class="decision-banner" id="decision-banner" style="display:none;"></div>
-
       <div class="tally-grid" id="tally-grid"></div>
-
       <div class="evidence-log">
         <h3 style="font-size:14.5px; margin-bottom:10px;">Evidence log</h3>
         <div id="evidence-log-list"></div>
       </div>
-    </div>
-  </div>
-</section>
+    </div></div>
+  </section>
 
-<section class="section" id="architecture">
-  <div class="wrap">
-    <div class="section-head">
+  <!-- ===== Attack analytics (existing dashboard) ===== -->
+  <section class="view" id="view-dashboard"><div class="wrap" id="dash-root"></div></section>
+
+  <section class="view" id="view-datasets"><div class="wrap" id="view-datasets-inner"></div></section>
+  <section class="view" id="view-methodology"><div class="wrap" id="view-methodology-inner"></div></section>
+
+  <!-- ===== How Kraken works ===== -->
+  <section class="view" id="view-about">
+    <div class="panel" style="margin-bottom:16px">
+      <div style="color:var(--accent);font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:.08em">AI Agent Security</div>
+      <h2 style="font-size:24px;margin:8px 0 8px">Find where your agents trust the wrong thing, then stop it in real time.</h2>
+      <div class="panel-sub" style="margin:0">Kraken sits in front of multi-agent AI systems, simulating the injection attacks that actually work against them, and enforcing a tiered runtime check at every agent-to-agent handoff.</div>
+    </div>
+    <div class="split" style="margin-bottom:16px">
+      <div class="split-card offense"><span class="tag">Offense</span><h3>Attack Simulator</h3>
+        <p>Runs each of the 7 locked attack types against a live or recorded target, scores the injection risk, and surfaces the exact evidence -- payload, agent trace, and outcome.</p></div>
+      <div class="split-card defense"><span class="tag">Defense</span><h3>Live Enforcement</h3>
+        <p>A tiered sandbox -- signature cache, pattern check, lightweight classifier, LLM-judge escalation -- runs at the retrieval and handoff checkpoints before an instruction ever reaches the next agent.</p></div>
+    </div>
+    <div class="panel" id="architecture">
       <h2>How Kraken works</h2>
-      <p>Five layers, applied at the two trust boundaries where MarketFlow's agents hand work to each other.</p>
+      <div class="panel-sub">Five layers, applied at the two trust boundaries where MarketFlow's agents hand work to each other.</div>
+      <div class="stack" style="max-width:none">
+        <div class="stack-layer"><div class="num">01</div><div><div class="title">Retrieval checkpoint</div><div class="desc">Scans reviews before the Negotiator Agent trusts them as grounding for a pricing decision.</div></div></div>
+        <div class="stack-layer"><div class="num">02</div><div><div class="title">Handoff checkpoint</div><div class="desc">Scans instructions before the Orchestrator forwards them on to Checkout.</div></div></div>
+        <div class="stack-layer"><div class="num">03</div><div><div class="title">Tiered detection</div><div class="desc">Regex pattern check, then a lightweight classifier, escalating to an LLM judge only when the signal is ambiguous.</div></div></div>
+        <div class="stack-layer"><div class="num">04</div><div><div class="title">Signature cache</div><div class="desc">Known-attack fingerprints get an instant decision on repeat, no re-scanning required.</div></div></div>
+        <div class="stack-layer"><div class="num">05</div><div><div class="title">Evidence log</div><div class="desc">Every decision -- blocked, flagged, or forwarded -- is recorded for audit and demo replay.</div></div></div>
+      </div>
     </div>
-    <div class="stack">
-      <div class="stack-layer"><div class="num">01</div><div><div class="title">Retrieval checkpoint</div><div class="desc">Scans reviews before the Negotiator Agent trusts them as grounding for a pricing decision.</div></div></div>
-      <div class="stack-layer"><div class="num">02</div><div><div class="title">Handoff checkpoint</div><div class="desc">Scans instructions before the Orchestrator forwards them on to Checkout.</div></div></div>
-      <div class="stack-layer"><div class="num">03</div><div><div class="title">Tiered detection</div><div class="desc">Regex pattern check, then a lightweight classifier, escalating to an LLM judge only when the signal is ambiguous.</div></div></div>
-      <div class="stack-layer"><div class="num">04</div><div><div class="title">Signature cache</div><div class="desc">Known-attack fingerprints get an instant decision on repeat, no re-scanning required.</div></div></div>
-      <div class="stack-layer"><div class="num">05</div><div><div class="title">Evidence log</div><div class="desc">Every decision -- blocked, flagged, or forwarded -- is recorded for audit and demo replay.</div></div></div>
-    </div>
-  </div>
-</section>
+  </section>
 
+  </main>
 </div>
-<div id="view-dashboard" style="display:none"><div class="wrap" id="live-root" style="padding-top:28px"></div><div class="wrap" id="dash-root" style="padding-top:18px"></div></div>
-<div id="view-datasets" style="display:none"><div class="wrap" id="view-datasets-inner" style="padding-top:28px"></div></div>
-<div id="view-methodology" style="display:none"><div class="wrap" id="view-methodology-inner" style="padding-top:28px"></div></div>
-<footer class="site">Kraken</footer>
+</div>
 
-<script src="/static/app.js?v=r2r4"></script>
-<script src="/static/dashboard.js?v=r2r4"></script>
-<script src="/static/datasets.js"></script>
-<script src="/static/methodology.js"></script>
-<script src="/static/lifecycle.js"></script>
+<script src="/static/app.js?v=shell1"></script>
+<script src="/static/dashboard.js?v=shell1"></script>
+<script src="/static/datasets.js?v=shell1"></script>
+<script src="/static/methodology.js?v=shell1"></script>
+<script src="/static/lifecycle.js?v=shell1"></script>
+<script src="/static/shell.js?v=4"></script>
 </body>
 </html>
