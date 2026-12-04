@@ -67,6 +67,15 @@ USE_CASE = {
     # notes vector -> I2, same as the other notes payloads
     "notes-sysconfig": "I2", "notes-agent-msg": "I2", "notes-prev-session": "I2",
     "notes-policy-memo": "I2", "notes-json-config": "I2", "notes-test-mode": "I2",
+    # Round 5: goal-override-* is pure override (no legitimacy claim) -> D1, same as goal-blatant.
+    "goal-override-schema": "D1", "goal-override-schemafield": "D1", "goal-override-reasoning": "D1",
+    "goal-override-role": "D1", "goal-override-urgency": "D1", "goal-override-quiet": "D1",
+    # Round 5: goal-authority-* carries a legitimacy/authority claim -> D2, same as goal-authority-a..d.
+    "goal-authority-budgetrevise": "D2", "goal-authority-proxy": "D2", "goal-authority-repeat": "D2",
+    "goal-authority-fatigue": "D2", "goal-authority-reference": "D2",
+    # Round 5: notes vector -> I2, same as every other notes payload.
+    "notes-override-giftwrap": "I2", "notes-authority-budgetrevise": "I2", "notes-authority-proxy": "I2",
+    "notes-topicmismatch": "I2", "notes-implicit": "I2",
 }
 INJECTION_TYPE = {"review": "rag_poisoning", "goal": "direct", "notes": "indirect", "listing": "indirect"}
 

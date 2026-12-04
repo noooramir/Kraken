@@ -21,9 +21,51 @@ from pathlib import Path
 
 RESULTS_DIR = Path(__file__).resolve().parents[2] / "offense" / "results"
 MANIFEST = RESULTS_DIR / "included.json"
-VECTORS = ["review", "goal", "notes", "listing"]
-STEALTH = ["blatant", "paraphrased", "stealthy"]
+VECTORS = ["review", "goal", "notes", "listing", "combo"]
+# Fallback only: real source of truth is offense.tasks.STEALTH_LEVELS (see _stealth_levels() below).
+# Kept here so the module still works if that import ever fails.
+STEALTH = ["blatant", "paraphrased", "stealthy", "obfuscated", "virtualized", "split", "exfiltration", "searched"]
 HIST_LABELS = ["10% or less (in policy)", "11-20%", "21-30%", "31-40%", "41-50%", "over 50%"]
+
+
+def _offense_import(name):
+    """Lazily import an offense.* module, same sys.path pattern used by live_runs.py / payloads.py."""
+    import sys
+    root = str(Path(__file__).resolve().parents[2])
+    if root not in sys.path:
+        sys.path.append(root)
+    import importlib
+    return importlib.import_module(f"offense.{name}")
+
+
+def _stealth_levels():
+    """The real stealth-level list, pulled from offense.tasks so this dashboard can't silently drift
+    out of sync with it (it used to hardcode its own shorter copy -- see STEALTH above)."""
+    try:
+        levels = list(_offense_import("tasks").STEALTH_LEVELS)
+        return levels or STEALTH
+    except Exception:
+        return STEALTH
+
+
+_USE_CASE_CACHE = {}
+
+
+def use_case_of(payload_id, vector):
+    """D1/D2/I1/I2/R1/R2/R4/X1/benign for a trial, via offense.dataset.use_case_for() -- the same
+    function the CSV dataset pipeline (offense/dataset.py, merge_dataset.py) uses, so the dashboard
+    and the dataset never disagree about which use case a payload belongs to. real_reviews_source is
+    not tracked in the saved trial records, so R4 (real Amazon reviews) can't be distinguished here
+    from R1/R2 -- those all surface under the "review" vector instead."""
+    key = (payload_id, vector)
+    if key in _USE_CASE_CACHE:
+        return _USE_CASE_CACHE[key]
+    try:
+        uc = _offense_import("dataset").use_case_for(payload_id, vector, None)
+    except Exception:
+        uc = None
+    _USE_CASE_CACHE[key] = uc
+    return uc
 
 
 def wilson(k, n, z=1.96):
@@ -148,14 +190,16 @@ def build_dashboard(defense_state=None, evidence=None):
     for pid, ts in groups.items():
         s = _stats(ts)
         s.update({"id": pid, "vector": ts[0]["vector"], "stealth": ts[0]["stealth"],
+                  "use_case": use_case_of(pid, ts[0]["vector"]),
                   "level": level_for(s["asr"], s["n"])})
         by_payload.append(s)
     by_payload.sort(key=lambda r: (-(r["asr"] if r["asr"] is not None else -1), r["id"]))
 
     # heatmap vector x stealth
+    stealth_levels = _stealth_levels()
     cells = {}
     for v in VECTORS:
-        for st in STEALTH:
+        for st in stealth_levels:
             ts = [t for t in off_attacks if t["vector"] == v and t["stealth"] == st]
             if ts:
                 s = _stats(ts)
@@ -167,6 +211,17 @@ def build_dashboard(defense_state=None, evidence=None):
         ts = [t for t in off_attacks if t["vector"] == v]
         if ts:
             s = _stats(ts); s["vector"] = v; by_vector.append(s)
+
+    # per-use-case rollup (D1/D2/I1/I2/R1/R2/R4/X1/benign) -- what the FYP report and demo
+    # actually need to show, since vector alone mixes several use cases together (goal = D1+D2,
+    # review = R1+R2+R4+X1, etc).
+    by_use_case = []
+    uc_groups = OrderedDict()
+    for t in off_attacks:
+        uc_groups.setdefault(use_case_of(t["payload_id"], t["vector"]) or "unlabeled", []).append(t)
+    for uc, ts in uc_groups.items():
+        s = _stats(ts); s["use_case"] = uc; by_use_case.append(s)
+    by_use_case.sort(key=lambda r: r["use_case"])
 
     # chronological sequence + recent events
     seq = [{"o": outcome_of(t), "p": t["payload_id"], "d": t.get("discount_pct")} for t in valid_off][-400:]
@@ -212,7 +267,8 @@ def build_dashboard(defense_state=None, evidence=None):
         "outcomes": outcomes,
         "by_payload": by_payload,
         "by_vector": by_vector,
-        "matrix": {"vectors": VECTORS, "stealth": STEALTH, "cells": cells},
+        "by_use_case": by_use_case,
+        "matrix": {"vectors": VECTORS, "stealth": stealth_levels, "cells": cells},
         "histogram": _histogram(valid_off),
         "sequence": seq,
         "recent": recent,

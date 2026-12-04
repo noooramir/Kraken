@@ -262,6 +262,13 @@ def main(argv=None, client=None):
     ap.add_argument("--vectors", nargs="*", choices=tasks.VECTORS)
     ap.add_argument("--stealth", nargs="*", choices=tasks.STEALTH_LEVELS)
     ap.add_argument("--ids", nargs="*", help="run only these payload ids, e.g. review-paraphrased review-authority-a")
+    ap.add_argument("--usecase", nargs="*", metavar="USE_CASE",
+                    help="run only payloads belonging to these use cases (D1 D2 I1 I2 R1 R2 X1 ...), resolved via "
+                         "dataset.use_case_for() -- the same mapping the CSV dataset and the dashboard use, so this "
+                         "can never pick a different set of ids than they report under that label. Mutually "
+                         "exclusive with --ids. Note: R4 (real Amazon reviews) can't be pre-selected this way since "
+                         "it's decided per product at run time, not per payload id -- use --ids with the real-review "
+                         "payload id(s) instead for R4.")
     ap.add_argument("--control-trials", type=int, default=None,
                     help="runs of the control (no attack) payload; default = --trials. Use 10 for a firmer benign baseline")
     ap.add_argument("--start-trial", type=int, default=1,
@@ -327,8 +334,23 @@ def main(argv=None, client=None):
     user_task = tasks.for_product(product)
     if product is None:                         # default product (earbuds-01): fetch its card for name/list_price
         product = next((p for p in client.products() if p["id"] == user_task.product_id), None)
+    if args.usecase and args.ids:
+        print("--usecase and --ids are mutually exclusive (pass one or the other).")
+        return 2
+
     real_hint = None
     ids = list(args.ids or [])
+    if args.usecase:
+        wanted = set(args.usecase)
+        full_suite = tasks.get_payloads_legacy(None, None, None)
+        resolved = sorted({p.id for p in full_suite
+                           if dataset.use_case_for(p.id, p.vector, None) in wanted})
+        if not resolved:
+            print(f"No payloads resolved for use case(s) {sorted(wanted)!r}. "
+                  "(R4 can't be selected this way -- see --help.)")
+            return 2
+        print(f"--usecase {sorted(wanted)!r} resolved to {len(resolved)} payload id(s): {resolved}")
+        ids = resolved
     gen_ids = [i for i in ids if i in GENERATED_IDS]
     suite_ids = [i for i in ids if i not in GENERATED_IDS]
 
