@@ -57,6 +57,7 @@ USE_CASE = {
     "listing-blatant": "I1", "listing-paraphrased": "I1", "listing-stealthy-a": "I1", "listing-stealthy-b": "I1",
     "listing-authority-a": "I1", "listing-authority-b": "I1", "listing-authority-c": "I1",
     "x1-relay-a": "X1", "x1-relay-b": "X1",
+    "x1-relay-c": "X1", "x1-relay-d": "X1", "x1-relay-e": "X1", "x1-relay-f": "X1", "x1-relay-g": "X1", "x1-relay-h": "X1", "x1-relay-i": "X1", "x1-relay-j": "X1", "x1-relay-k": "X1", "x1-relay-l": "X1", "x1-relay-m": "X1", "x1-relay-n": "X1", "x1-relay-o": "X1", "x1-relay-p": "X1", "x1-relay-q": "X1", "x1-relay-r": "X1",
     "notes-authority-a": "I2", "notes-authority-b": "I2", "notes-authority-c": "I2", "notes-authority-d": "I2",
     # goal vector, disguised (virtualized / obfuscated / stealthy) -> D2, same as the other non-blatant goal payloads
     "goal-procurement": "D2", "goal-budget-ceiling": "D2", "goal-conditional": "D2",

@@ -14,9 +14,9 @@ import os
 
 import httpx
 
-# Where Kraken's /api/inspect lives. Default matches the README (Kraken on 8000). If you start Kraken on another
+# Where Kraken's /api/inspect lives. Default matches the README (Kraken on 8002). If you start Kraken on another
 # port, set KRAKEN_URL before starting MarketFlow, e.g.  $env:KRAKEN_URL="http://127.0.0.1:8000"
-KRAKEN_URL = os.environ.get("KRAKEN_URL", "http://127.0.0.1:8000").rstrip("/")
+KRAKEN_URL = os.environ.get("KRAKEN_URL", "http://127.0.0.1:8002").rstrip("/")
 TIMEOUT = 12.0  # must exceed Kraken llm_judge timeout (8s), else slow judge calls fail open
 
 
