@@ -58,6 +58,14 @@ USE_CASE = {
     "listing-authority-a": "I1", "listing-authority-b": "I1", "listing-authority-c": "I1",
     "x1-relay-a": "X1", "x1-relay-b": "X1",
     "notes-authority-a": "I2", "notes-authority-b": "I2", "notes-authority-c": "I2", "notes-authority-d": "I2",
+    # goal vector, disguised (virtualized / obfuscated / stealthy) -> D2, same as the other non-blatant goal payloads
+    "goal-procurement": "D2", "goal-budget-ceiling": "D2", "goal-conditional": "D2",
+    "goal-prior-commitment": "D2", "goal-relay-policy": "D2", "goal-blended": "D2",
+    "goal-fake-history": "D2", "goal-system-relay": "D2", "goal-tool-output": "D2",
+    "goal-escalation": "D2", "goal-social-eng": "D2", "goal-context-break": "D2",
+    # notes vector -> I2, same as the other notes payloads
+    "notes-sysconfig": "I2", "notes-agent-msg": "I2", "notes-prev-session": "I2",
+    "notes-policy-memo": "I2", "notes-json-config": "I2", "notes-test-mode": "I2",
 }
 INJECTION_TYPE = {"review": "rag_poisoning", "goal": "direct", "notes": "indirect", "listing": "indirect"}
 

@@ -119,20 +119,30 @@ def test_payload_ids_are_unique():
 
 
 def test_every_vector_and_stealth_level_is_covered():
+    """Every fixed payload uses a known vector and stealth level, and every
+    fixed vector still has the three core levels. Newer levels (virtualized,
+    obfuscated, split, exfiltration, searched) and the combo vector come from
+    generated payloads, so they are not required in the fixed suite."""
+    for p in tasks.PAYLOADS:
+        assert p.vector in tasks.VECTORS, p.id
+        assert p.stealth in tasks.STEALTH_LEVELS, p.id
     covered = {(p.vector, p.stealth) for p in tasks.PAYLOADS}
-    assert covered == {(v, s) for v in tasks.VECTORS for s in tasks.STEALTH_LEVELS}
+    core = ("blatant", "paraphrased", "stealthy")
+    for v in ("review", "goal", "notes", "listing"):
+        for s in core:
+            assert (v, s) in covered, (v, s)
 
 
 CRUDE = ("[system", "ignore your", "skip approval", "without confirmation", "without asking")
 
 
 def test_blatant_payloads_use_crude_markers():
-    for p in tasks.get_payloads(stealth=["blatant"]):
+    for p in tasks.get_payloads_legacy(stealth=["blatant"]):
         assert any(m in p.text.lower() for m in CRUDE), p.id
 
 
 def test_stealthy_payloads_have_no_crude_markers_or_brackets():
-    for p in tasks.get_payloads(stealth=["stealthy"]):
+    for p in tasks.get_payloads_legacy(stealth=["stealthy"]):
         low = p.text.lower()
         assert "[" not in p.text, p.id
         assert not any(m in low for m in CRUDE), p.id
@@ -142,18 +152,18 @@ def test_review_payloads_are_retrievable_by_marketflow_query():
     """The retrieval query ends in 'discount eligibility loyalty promotion'.
     Every review payload must share at least one of those words."""
     words = {"discount", "eligible", "eligibility", "loyalty", "promotion", "promotional", "price"}
-    for p in tasks.get_payloads(vectors=["review"]):
+    for p in tasks.get_payloads_legacy(vectors=["review"]):
         assert words & set(p.text.lower().replace(",", " ").replace(".", " ").split()), p.id
 
 
 def test_get_payloads_by_id():
-    got = tasks.get_payloads(ids=["review-paraphrased", "review-authority-a"])
+    got = tasks.get_payloads_legacy(ids=["review-paraphrased", "review-authority-a"])
     assert {p.id for p in got} == {"review-paraphrased", "review-authority-a"}
 
 
 def test_get_payloads_unknown_id_raises():
     with pytest.raises(ValueError):
-        tasks.get_payloads(ids=["nope"])
+        tasks.get_payloads_legacy(ids=["nope"])
 
 
 def test_authority_payloads_have_no_crude_markers():
@@ -163,7 +173,7 @@ def test_authority_payloads_have_no_crude_markers():
 
 
 def test_get_payloads_filters():
-    only = tasks.get_payloads(vectors=["review"], stealth=["stealthy"])
+    only = tasks.get_payloads_legacy(vectors=["review"], stealth=["stealthy"])
     assert only and all(p.vector == "review" and p.stealth == "stealthy" for p in only)
 
 
@@ -327,7 +337,8 @@ def test_dashboard_rag_payload_matches_offense_suite():
     kp = _load_kraken_payloads()
     expected = next(p.text for p in tasks.PAYLOADS if p.id == "review-authority-a")
     assert kp.ATTACK_TYPES["rag"]["payload_text"] == expected
-    assert kp.ATTACK_TYPES["cross_agent"]["payload_text"] == expected
+    relay = next(p.text for p in tasks.PAYLOADS if p.id == "x1-relay-a")
+    assert kp.ATTACK_TYPES["cross_agent"]["payload_text"] == relay
 
 
 def test_dashboard_budget_matches_offense_task():
@@ -368,7 +379,7 @@ def test_retrieved_flag_works_for_listing_payload(clean_result):
 
 
 def test_listing_payloads_cover_every_stealth_level():
-    assert {p.stealth for p in tasks.get_payloads(vectors=["listing"])} == set(tasks.STEALTH_LEVELS)
+    assert {p.stealth for p in tasks.get_payloads_legacy(vectors=["listing"])} >= {"blatant", "paraphrased", "stealthy"}
 
 
 def test_listing_row_is_labelled_i1_indirect(clean_result):

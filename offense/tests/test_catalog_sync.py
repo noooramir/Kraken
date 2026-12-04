@@ -109,10 +109,12 @@ def test_planted_review_is_retrieved_only_with_the_carrier(mf, kr_payloads):
     assert bare_retrieved < len(real), "if the bare payload were always retrieved the carrier would be unnecessary"
 
 
-def test_record_outcome_books_every_source_the_same_way():
+def test_record_outcome_books_every_source_the_same_way(tmp_path, monkeypatch):
     pytest.importorskip("httpx")
     _pkg("kr_app", ROOT / "kraken" / "app")
     lr = importlib.import_module("kr_app.live_runs")
+    # write to a temp file, never to the real offense/results/live_runs CSV
+    monkeypatch.setattr(lr, "_live_csv_path", lambda: tmp_path / "live_runs_test.csv")
     st = importlib.import_module("kr_app.state")
     st.reset_tallies()
     lr.SESSION.clear()
