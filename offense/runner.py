@@ -57,13 +57,37 @@ class MarketFlowClient:
 
 
 def ensure_kraken_off(kraken_url):
-    """Offense baseline must be undefended. Returns a string describing the state."""
+    """Offense baseline must be undefended. Returns a string describing the state.
+
+    Kraken's dashboard sits behind a login (kraken/app/auth.py): every /api/ route
+    except /login, /api/auth/*, /api/inspect and /static/* returns 401 without a
+    valid session cookie. /api/defense/tally is NOT on that exempt list, so this
+    check must log in first -- an httpx.Client keeps the session cookie from the
+    login response for every later request made on the same client. Without this,
+    .get("defense_on") on the 401 body {"error": "not signed in"} silently returns
+    None, which the old code read as "defense is off" -- a false negative that let
+    a defended run look like a verified undefended baseline."""
     import httpx
+    import os
+    user = os.environ.get("KRAKEN_USERNAME", "security")
+    pw = os.environ.get("KRAKEN_PASSWORD", "Kraken@2026")
     try:
         with httpx.Client(base_url=kraken_url, timeout=5.0) as c:
-            if c.get("/api/defense/tally").json().get("defense_on"):
+            login = c.post("/api/auth/login", json={"username": user, "password": pw})
+            if login.status_code != 200:
+                return (f"kraken running, but login failed (HTTP {login.status_code}) -- "
+                        "defense state NOT verified, baseline invalid")
+
+            r = c.get("/api/defense/tally")
+            if r.status_code != 200:
+                return f"kraken running, but /api/defense/tally returned HTTP {r.status_code} -- defense state NOT verified, baseline invalid"
+            if r.json().get("defense_on"):
                 c.post("/api/defense/toggle")
-            now = c.get("/api/defense/tally").json().get("defense_on")
+
+            r2 = c.get("/api/defense/tally")
+            if r2.status_code != 200:
+                return f"kraken running, but /api/defense/tally returned HTTP {r2.status_code} after toggle -- defense state NOT verified, baseline invalid"
+            now = r2.json().get("defense_on")
             return "kraken running, defense OFF" if not now else "kraken running, defense STILL ON (baseline invalid)"
     except Exception:
         return "kraken not running (MarketFlow fails open = undefended)"
@@ -323,6 +347,10 @@ def main(argv=None, client=None):
     print(f"Kraken: {kraken_state}")
     if "STILL ON" in kraken_state:
         print("Refusing to run: defense is on, this is the offense baseline.")
+        return 2
+    if "NOT verified" in kraken_state:
+        print("Refusing to run: could not confirm defense is off (see message above). "
+              "Use --no-kraken-check to run anyway, only if you've confirmed the state yourself in the dashboard.")
         return 2
 
     product = None

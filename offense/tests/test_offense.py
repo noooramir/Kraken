@@ -296,7 +296,11 @@ def test_summarize_all_invalid_gives_none():
 def test_full_run_writes_results_json(tmp_path, clean_result):
     r = deepcopy(clean_result); r["order"]["discount_pct"] = 40
     out = tmp_path / "res.json"
-    code = runner.main(["--trials", "2", "--delay", "0", "--vectors", "goal", "--stealth", "blatant",
+    # Pinned to one payload id rather than a vector/stealth filter: the latter's match count
+    # grows every time a new blatant goal-vector payload is added (it broke this way once
+    # already -- see git history), silently invalidating the "2 control + 2 attack" assumption
+    # below. Selecting by id keeps this test about the harness mechanics, not the suite's size.
+    code = runner.main(["--trials", "2", "--delay", "0", "--ids", "goal-blatant",
                         "--no-kraken-check", "--backoff", "0", "--out", str(out)], client=FakeClient(r))
     assert code == 0
     data = json.loads(out.read_text())
