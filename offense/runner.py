@@ -522,6 +522,8 @@ def main(argv=None, client=None):
         csv_path = out_path.with_suffix(".csv")
         dataset.write_csv(csv_path, valid_rows)
         print(f"\nSaved: {out_path}\nDataset rows (CSV, {len(valid_rows)} rows): {csv_path}")
+        for uc, (pth, n) in dataset.append_use_case_csvs(valid_rows, out_path.parent, out_path.stem).items():
+            print(f"Appended {n} {uc} rows -> {pth}")
     else:
         print(f"\nSaved: {out_path}")
     if not args.no_dashboard:
