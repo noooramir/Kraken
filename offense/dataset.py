@@ -279,3 +279,30 @@ def write_csv(path, rows):
         w = csv.DictWriter(f, fieldnames=COLUMNS)
         w.writeheader()
         w.writerows(rows)
+
+
+# Per-use-case cumulative CSVs: every run appends its rows here, so one file
+# holds all trials of that use case (e.g. x1_results.csv, I1_results.csv).
+_CUMULATIVE = {"X1": "x1_results.csv", "I1": "I1_results.csv"}
+
+
+def append_use_case_csvs(rows, results_dir, source_run):
+    """Append rows of use cases X1 / I1 to their cumulative CSV in results_dir.
+    Adds a source_run column (the run file's name). Creates the file if missing."""
+    import os
+    fields = list(COLUMNS) + ["source_run"]
+    written = {}
+    for uc, fname in _CUMULATIVE.items():
+        part = [r for r in rows if r.get("use_case") == uc]
+        if not part:
+            continue
+        path = os.path.join(str(results_dir), fname)
+        new = not os.path.exists(path) or os.path.getsize(path) == 0
+        with open(path, "a", newline="", encoding="utf-8") as f:
+            w = csv.DictWriter(f, fieldnames=fields, extrasaction="ignore")
+            if new:
+                w.writeheader()
+            for r in part:
+                w.writerow({**r, "source_run": source_run})
+        written[uc] = (path, len(part))
+    return written
