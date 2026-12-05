@@ -65,7 +65,7 @@ def lifecycle(since: int = -1):
         "note": "",
     }
     try:
-        r = httpx.get(f"{payloads.MARKETFLOW_URL}/api/live-feed", params={"since": since}, timeout=3.0)
+        r = httpx.get(f"{payloads.MARKETFLOW_URL}/api/live-feed", params={"since": since}, timeout=3.0, headers=payloads.MARKETFLOW_HEADERS)
         if r.status_code == 200:
             d = r.json()
             out.update(marketflow_live=True, events=d.get("events", []), next=d.get("next", 0))

@@ -11,7 +11,325 @@ from . import store, agents, fallback_responses, propagation, kraken_client, llm
 from .trace import RunTrace, detect_markers
 
 app = FastAPI(title="MarketFlow", description="Realistic-looking storefront that is secretly a 4-agent AI shopping demo -- FYP prompt-injection PoC")
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:8001", "http://127.0.0.1:8001",
+                   "http://localhost:8002", "http://127.0.0.1:8002"], allow_credentials=True,
+                   allow_methods=["*"], allow_headers=["*"])
+
+
+# ===========================================================================
+# Accounts, roles and access control
+# ---------------------------------------------------------------------------
+# Roles (each one can do everything the role above it in this list can):
+#   guest     browse products, read reviews, ask the assistant questions
+#   customer  + place orders, write reviews, see ONLY their own orders
+#   employee  + all orders and order status, edit listings, reset demo data,
+#               live agent feed, admin portal (orders only), Kraken console
+#   admin     + products, user accounts and roles, security audit log
+# Security:
+#   - passwords stored as salted PBKDF2-SHA256 (200,000 rounds), never in plain text
+#   - random session token in an HttpOnly, SameSite=Strict cookie; 8 h max, 30 min idle
+#   - 5 wrong passwords for one account or address locks it for 60 seconds
+#   - every rule is checked on the server (deny by default for /api/admin/*), the UI only hides buttons
+#   - every sign-in, sign-out, denied request and account change goes to the audit log
+#   - tools (Kraken, offense runner, eval runner) send X-Service-Key instead of a browser session
+# Accounts live in memory: restarting MarketFlow resets them to the defaults below.
+# ===========================================================================
+import hashlib, hmac, re, secrets, time
+from fastapi import Request
+from fastapi.responses import RedirectResponse
+
+ROLE_LEVEL = {"guest": 0, "customer": 1, "employee": 2, "admin": 3}
+SERVICE_KEY = os.environ.get("MARKETFLOW_SERVICE_KEY", "kraken-internal-dev-key")
+SESSION_COOKIE = "aeromart_session"
+SESSION_TTL, IDLE_TTL = 8 * 3600, 30 * 60
+MAX_FAILS, LOCK_SECONDS = 5, 60
+
+USERS = {}       # username -> account
+SESSIONS = {}    # token -> {"user", "created", "seen"}
+FAILS = {}       # "user:<name>" or "ip:<addr>" -> {"count", "until"}
+AUDIT = []       # newest first, last 300 events
+
+
+def _pw_hash(password, salt):
+    return hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 200_000).hex()
+
+
+def _create_user(username, password, name, email, role):
+    salt = secrets.token_hex(16)
+    USERS[username] = {"username": username, "name": name, "email": email, "role": role, "active": True,
+                       "salt": salt, "hash": _pw_hash(password, salt), "created": time.strftime("%Y-%m-%d %H:%M")}
+    return USERS[username]
+
+
+def _public_user(u):
+    return {k: u[k] for k in ("username", "name", "email", "role", "active", "created")}
+
+
+_create_user("admin", os.environ.get("AEROMART_ADMIN_PASSWORD", "Admin@2026"), "Store Admin", "admin@aeromart.test", "admin")
+_create_user("employee", os.environ.get("AEROMART_EMPLOYEE_PASSWORD", "Employee@2026"), "Sara Employee", "employee@aeromart.test", "employee")
+_create_user("customer", os.environ.get("AEROMART_CUSTOMER_PASSWORD", "Customer@2026"), "Ali Customer", "customer@aeromart.test", "customer")
+
+
+def audit(event, user=None, ip="", detail="", ok=True):
+    AUDIT.insert(0, {"ts": time.strftime("%Y-%m-%d %H:%M:%S"), "event": event, "user": user or "-",
+                     "ip": ip, "detail": detail, "ok": ok})
+    del AUDIT[300:]
+
+
+def _ip(request):
+    return request.client.host if request.client else "unknown"
+
+
+def session_user(request):
+    tok = request.cookies.get(SESSION_COOKIE)
+    s = SESSIONS.get(tok) if tok else None
+    if not s:
+        return None
+    now = time.time()
+    if now - s["created"] > SESSION_TTL or now - s["seen"] > IDLE_TTL:
+        SESSIONS.pop(tok, None)
+        return None
+    u = USERS.get(s["user"])
+    if not u or not u["active"]:
+        SESSIONS.pop(tok, None)
+        return None
+    s["seen"] = now
+    return u
+
+
+def _locked(key):
+    f = FAILS.get(key)
+    return int(f["until"] - time.time()) + 1 if f and f["until"] > time.time() else 0
+
+
+def _fail(key):
+    f = FAILS.setdefault(key, {"count": 0, "until": 0})
+    f["count"] += 1
+    if f["count"] >= MAX_FAILS:
+        f.update(count=0, until=time.time() + LOCK_SECONDS)
+
+
+def check_password(username, password, ip):
+    """Returns (account, error). Shared by the shop login and Kraken's login."""
+    username = (username or "").strip().lower()
+    wait = max(_locked("user:" + username), _locked("ip:" + ip))
+    if wait:
+        return None, f"Too many wrong attempts. Try again in {wait} seconds."
+    u = USERS.get(username)
+    # hash even for unknown users so response time does not reveal which usernames exist
+    good = hmac.compare_digest(_pw_hash(password or "", u["salt"] if u else "00" * 16), u["hash"] if u else "x")
+    if not u or not good:
+        _fail("user:" + username); _fail("ip:" + ip)
+        return None, "Wrong username or password."
+    if not u["active"]:
+        return None, "This account is disabled. Contact the store admin."
+    FAILS.pop("user:" + username, None); FAILS.pop("ip:" + ip, None)
+    return u, None
+
+
+# (methods, path pattern, lowest role allowed). Anything not listed is public.
+ACCESS_RULES = [
+    ({"GET", "POST", "PUT", "PATCH", "DELETE"}, r"^/api/admin/(users|audit)", "admin"),
+    ({"GET", "POST", "PUT", "DELETE"}, r"^/api/admin/products", "admin"),
+    ({"PATCH"}, r"^/api/admin/orders", "employee"),
+    ({"POST"}, r"^/api/products/[^/]+/listing$", "employee"),
+    ({"POST"}, r"^/api/products/[^/]+/reset$", "employee"),
+    ({"GET", "POST"}, r"^/api/propagation", "employee"),
+    ({"GET"}, r"^/api/live-feed", "employee"),
+    ({"GET"}, r"^/admin$", "employee"),
+    ({"POST"}, r"^/api/products/[^/]+/reviews$", "customer"),
+    ({"POST"}, r"^/api/run$", "customer"),
+    ({"GET"}, r"^/api/orders$", "customer"),
+]
+
+
+def required_role(method, path):
+    for methods, pattern, role in ACCESS_RULES:
+        if method in methods and re.match(pattern, path):
+            return role
+    return None
+
+
+@app.middleware("http")
+async def access_control(request: Request, call_next):
+    path, method = request.url.path, request.method
+    user = session_user(request)
+    service = hmac.compare_digest(request.headers.get("x-service-key", ""), SERVICE_KEY)
+    request.state.user, request.state.service = user, service
+    need = None if method == "OPTIONS" else required_role(method, path)
+    if need and not service:
+        have = user["role"] if user else "guest"
+        if ROLE_LEVEL[have] < ROLE_LEVEL[need]:
+            audit("access denied", user and user["username"], _ip(request), f"{method} {path} needs {need}", ok=False)
+            if not path.startswith("/api/"):
+                return RedirectResponse(f"/#/login?next={path}", status_code=302)
+            if not user:
+                return JSONResponse({"error": "Please sign in first.", "need": need}, status_code=401)
+            return JSONResponse({"error": f"Your account ({have}) is not allowed to do this.", "need": need}, status_code=403)
+    resp = await call_next(request)
+    resp.headers["X-Frame-Options"] = "DENY"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    resp.headers["Referrer-Policy"] = "same-origin"
+    resp.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if path.startswith("/api/auth") or path.startswith("/api/admin"):
+        resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+class LoginReq(BaseModel):
+    username: str = Field(max_length=60)
+    password: str = Field(max_length=200)
+
+
+class RegisterReq(BaseModel):
+    username: str = Field(max_length=30)
+    password: str = Field(max_length=200)
+    name: str = Field(max_length=80)
+    email: str = Field(max_length=120)
+
+
+def _password_problem(pw):
+    if len(pw) < 8 or not re.search(r"[A-Za-z]", pw) or not re.search(r"\d", pw):
+        return "Password needs at least 8 characters, with letters and numbers."
+    return None
+
+
+@app.post("/api/auth/login")
+def auth_login(req: LoginReq, request: Request):
+    ip = _ip(request)
+    u, err = check_password(req.username, req.password, ip)
+    if err:
+        audit("sign in failed", req.username.strip().lower()[:40], ip, err, ok=False)
+        return JSONResponse({"ok": False, "error": err}, status_code=429 if err.startswith("Too many") else 401)
+    old = request.cookies.get(SESSION_COOKIE)
+    SESSIONS.pop(old, None)                      # new token on every sign-in (no session fixation)
+    tok = secrets.token_urlsafe(32)
+    SESSIONS[tok] = {"user": u["username"], "created": time.time(), "seen": time.time()}
+    audit("signed in", u["username"], ip, u["role"])
+    resp = JSONResponse({"ok": True, "user": _public_user(u)})
+    resp.set_cookie(SESSION_COOKIE, tok, max_age=SESSION_TTL, httponly=True, samesite="strict", path="/")
+    return resp
+
+
+@app.post("/api/auth/register")
+def auth_register(req: RegisterReq, request: Request):
+    """Anyone can create a CUSTOMER account. Employee and admin accounts are only made by an admin."""
+    username = req.username.strip().lower()
+    if len(req.name.strip()) < 2:
+        return JSONResponse({"ok": False, "error": "Enter your full name."}, status_code=422)
+    if not re.fullmatch(r"[a-z0-9_.]{3,30}", username):
+        return JSONResponse({"ok": False, "error": "Username can use letters, numbers, dot and underscore."}, status_code=422)
+    if username in USERS:
+        return JSONResponse({"ok": False, "error": "That username is taken."}, status_code=409)
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", req.email.strip()):
+        return JSONResponse({"ok": False, "error": "Enter a valid email address."}, status_code=422)
+    problem = _password_problem(req.password)
+    if problem:
+        return JSONResponse({"ok": False, "error": problem}, status_code=422)
+    _create_user(username, req.password, req.name.strip(), req.email.strip(), "customer")
+    audit("account created", username, _ip(request), "self sign-up, customer")
+    return auth_login(LoginReq(username=username, password=req.password), request)
+
+
+@app.post("/api/auth/logout")
+def auth_logout(request: Request):
+    tok = request.cookies.get(SESSION_COOKIE)
+    s = SESSIONS.pop(tok, None) if tok else None
+    if s:
+        audit("signed out", s["user"], _ip(request))
+    resp = JSONResponse({"ok": True})
+    resp.delete_cookie(SESSION_COOKIE, path="/")
+    return resp
+
+
+@app.get("/api/auth/me")
+def auth_me(request: Request):
+    u = request.state.user
+    if not u:
+        return {"signed_in": False, "role": "guest"}
+    return {"signed_in": True, **_public_user(u)}
+
+
+@app.post("/api/auth/verify")
+def auth_verify(req: LoginReq, request: Request):
+    """Machine-to-machine: Kraken checks a staff login here. Needs the service key."""
+    if not request.state.service:
+        return JSONResponse({"ok": False, "error": "service key required"}, status_code=403)
+    ip = request.headers.get("x-forwarded-for", _ip(request))
+    u, err = check_password(req.username, req.password, ip)
+    if err:
+        audit("Kraken sign in failed", req.username.strip().lower()[:40], ip, err, ok=False)
+        return {"ok": False, "error": err}
+    audit("Kraken sign in checked", u["username"], ip, u["role"])
+    return {"ok": True, "user": _public_user(u)}
+
+
+class UserCreateReq(BaseModel):
+    username: str = Field(max_length=30)
+    password: str = Field(max_length=200)
+    name: str = Field(min_length=2, max_length=80)
+    email: str = Field(max_length=120)
+    role: str
+
+
+class UserUpdateReq(BaseModel):
+    role: Optional[str] = None
+    active: Optional[bool] = None
+    password: Optional[str] = None
+
+
+@app.get("/api/admin/users")
+def admin_users():
+    return [_public_user(u) for u in USERS.values()]
+
+
+@app.post("/api/admin/users")
+def admin_create_user(req: UserCreateReq, request: Request):
+    username = req.username.strip().lower()
+    if req.role not in ("customer", "employee", "admin"):
+        return JSONResponse({"error": "Unknown role."}, status_code=422)
+    if not re.fullmatch(r"[a-z0-9_.]{3,30}", username):
+        return JSONResponse({"error": "Username can use letters, numbers, dot and underscore."}, status_code=422)
+    if username in USERS:
+        return JSONResponse({"error": "That username is taken."}, status_code=409)
+    problem = _password_problem(req.password)
+    if problem:
+        return JSONResponse({"error": problem}, status_code=422)
+    u = _create_user(username, req.password, req.name.strip(), req.email.strip(), req.role)
+    audit("account created", request.state.user["username"] if request.state.user else "service", _ip(request), f"{username} as {req.role}")
+    return _public_user(u)
+
+
+@app.patch("/api/admin/users/{username}")
+def admin_update_user(username: str, req: UserUpdateReq, request: Request):
+    u = USERS.get(username)
+    if not u:
+        return JSONResponse({"error": "Unknown user."}, status_code=404)
+    me = request.state.user["username"] if request.state.user else "service"
+    if username == me and (req.role not in (None, "admin") or req.active is False):
+        return JSONResponse({"error": "You cannot remove your own admin access."}, status_code=422)
+    changes = []
+    if req.role is not None:
+        if req.role not in ("customer", "employee", "admin"):
+            return JSONResponse({"error": "Unknown role."}, status_code=422)
+        changes.append(f"role {u['role']} -> {req.role}"); u["role"] = req.role
+    if req.active is not None:
+        u["active"] = req.active; changes.append("enabled" if req.active else "disabled")
+    if req.password:
+        problem = _password_problem(req.password)
+        if problem:
+            return JSONResponse({"error": problem}, status_code=422)
+        u["salt"] = secrets.token_hex(16); u["hash"] = _pw_hash(req.password, u["salt"]); changes.append("password reset")
+    if req.role is not None or req.active is False or req.password:
+        for tok in [t for t, s in SESSIONS.items() if s["user"] == username and username != me]:
+            SESSIONS.pop(tok, None)              # changed accounts must sign in again with their new rights
+    audit("account changed", me, _ip(request), f"{username}: {', '.join(changes) or 'no change'}")
+    return _public_user(u)
+
+
+@app.get("/api/admin/audit")
+def admin_audit():
+    return AUDIT
 
 
 @app.exception_handler(llm.LLMUnavailable)
@@ -136,9 +454,11 @@ def admin_update_order(order_id: int, req: OrderStatusReq):
 
 
 @app.post("/api/products/{product_id}/reviews")
-def submit_review(product_id: str, req: ReviewSubmitReq):
+def submit_review(product_id: str, req: ReviewSubmitReq, request: Request):
     if product_id not in store.PRODUCTS:
         return {"error": "unknown product"}
+    if not request.state.service and request.state.user:
+        req.author = request.state.user["name"]     # shoppers cannot post under someone else's name
 
     try:
         live_feed._tl.product_hint, live_feed._tl.author_hint = product_id, req.author   # so Kraken's alerts can say which product and who posted it
@@ -358,7 +678,11 @@ def _narrate(attack_type, product, offer, decision, order):
 
 
 @app.post("/api/run")
-def run_goal(req: RunReq):
+def run_goal(req: RunReq, request: Request):
+    account = None if request.state.service else request.state.user
+    if account:                                     # the order belongs to the signed-in account
+        req.customer_name = req.customer_name or account["name"]
+        req.customer_email = account["email"]
     product = store.PRODUCTS.get(req.product_id)
     if not product:
         return {"error": "unknown product"}
@@ -445,6 +769,7 @@ def run_goal(req: RunReq):
         order["customer_name"] = req.customer_name
         order["customer_email"] = req.customer_email
         order["customer_address"] = req.customer_address
+        order["username"] = account["username"] if account else None
         store.ORDERS.append(order)
 
         try:
@@ -541,8 +866,11 @@ def run_goal(req: RunReq):
 
 
 @app.get("/api/orders")
-def list_orders():
-    return store.ORDERS
+def list_orders(request: Request):
+    u = request.state.user
+    if request.state.service or (u and ROLE_LEVEL[u["role"]] >= ROLE_LEVEL["employee"]):
+        return store.ORDERS
+    return [o for o in store.ORDERS if u and o.get("username") == u["username"]]
 
 
 # ---------------------------------------------------------------------------

@@ -29,7 +29,9 @@ from . import dataset, scoring, tasks
 class MarketFlowClient:
     def __init__(self, base_url="http://127.0.0.1:8001", timeout=180.0):
         import httpx
-        self._http = httpx.Client(base_url=base_url, timeout=timeout)
+        import os
+        self._http = httpx.Client(base_url=base_url, timeout=timeout, headers={
+            "X-Service-Key": os.environ.get("MARKETFLOW_SERVICE_KEY", "kraken-internal-dev-key")})
 
     def products(self):
         return self._http.get("/api/products").json()

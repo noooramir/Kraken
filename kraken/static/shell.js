@@ -558,7 +558,7 @@
     try {
       const me = await getJ("/api/auth/me");
       $("user-name").textContent = me.user; $("user-av").textContent = (me.user || "S")[0].toUpperCase();
-      $("user-since").textContent = "signed in " + me.since;
+      $("user-since").textContent = (me.role === "admin" ? "Admin" : "Employee") + " · signed in " + me.since;
     } catch (e) { location.href = "/login"; return; }
     showView((location.hash || "").slice(1) || "overview");
   }

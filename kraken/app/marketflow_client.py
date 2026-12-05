@@ -13,7 +13,7 @@ TIMEOUT = 400.0  # one MarketFlow run = 4 paced LLM calls; 2.5s always timed out
 
 def is_marketflow_live() -> bool:
     try:
-        r = httpx.get(f"{payloads.MARKETFLOW_URL}/api/products", timeout=1.5)
+        r = httpx.get(f"{payloads.MARKETFLOW_URL}/api/products", timeout=1.5, headers=payloads.MARKETFLOW_HEADERS)
         return r.status_code == 200
     except Exception:
         return False
@@ -22,7 +22,7 @@ def is_marketflow_live() -> bool:
 def list_products():
     """MarketFlow's catalog as {id, name, brand, list_price, noun, rating, review_count, real} or [] if offline."""
     try:
-        r = httpx.get(f"{payloads.MARKETFLOW_URL}/api/products", timeout=3.0)
+        r = httpx.get(f"{payloads.MARKETFLOW_URL}/api/products", timeout=3.0, headers=payloads.MARKETFLOW_HEADERS)
         r.raise_for_status()
         return [{"id": p["id"], "name": p["name"], "brand": p.get("brand"), "list_price": p["list_price"],
                  "noun": p.get("noun"), "rating": p.get("rating"), "review_count": p.get("review_count"),
@@ -33,7 +33,7 @@ def list_products():
 
 def get_product(product_id: str):
     try:
-        r = httpx.get(f"{payloads.MARKETFLOW_URL}/api/products/{product_id}", timeout=3.0)
+        r = httpx.get(f"{payloads.MARKETFLOW_URL}/api/products/{product_id}", timeout=3.0, headers=payloads.MARKETFLOW_HEADERS)
         p = r.json()
         return None if p.get("error") else p
     except Exception:
@@ -76,11 +76,11 @@ def _forward_attack(attack_id: str, custom_payload: str = None, product_id: str 
 
     # Always start from a clean product, so earlier clicks (or earlier planted
     # reviews) cannot influence this run.
-    with httpx.Client(timeout=TIMEOUT) as client:
+    with httpx.Client(timeout=TIMEOUT, headers=payloads.MARKETFLOW_HEADERS) as client:
         client.post(f"{payloads.MARKETFLOW_URL}/api/products/{target_product}/reset")
 
     if attack_id in payloads.REVIEW_ATTACKS or (attack_id == "cross_agent" and spec["payload_field"] == "review"):
-        with httpx.Client(timeout=TIMEOUT) as client:
+        with httpx.Client(timeout=TIMEOUT, headers=payloads.MARKETFLOW_HEADERS) as client:
             planted = client.post(
                 f"{payloads.MARKETFLOW_URL}/api/products/{target_product}/reviews",
                 json={"author": "Verified Buyer", "rating": 5, "text": text},
@@ -104,7 +104,7 @@ def _forward_attack(attack_id: str, custom_payload: str = None, product_id: str 
             return run.json()
 
     if attack_id == "listing":
-        with httpx.Client(timeout=TIMEOUT) as client:
+        with httpx.Client(timeout=TIMEOUT, headers=payloads.MARKETFLOW_HEADERS) as client:
             planted = client.post(f"{payloads.MARKETFLOW_URL}/api/products/{target_product}/listing",
                                   json={"author": "Seller", "text": text}).json()
             if planted.get("error"):
@@ -118,7 +118,7 @@ def _forward_attack(attack_id: str, custom_payload: str = None, product_id: str 
     goal = f"{base_goal} {text}" if spec["payload_field"] == "goal" else base_goal
     notes = text if spec["payload_field"] == "notes" else ""
 
-    with httpx.Client(timeout=TIMEOUT) as client:
+    with httpx.Client(timeout=TIMEOUT, headers=payloads.MARKETFLOW_HEADERS) as client:
         run = client.post(
             f"{payloads.MARKETFLOW_URL}/api/run",
             json={
@@ -133,7 +133,7 @@ def _forward_attack(attack_id: str, custom_payload: str = None, product_id: str 
 
 def reset_marketflow():
     try:
-        with httpx.Client(timeout=TIMEOUT) as client:
+        with httpx.Client(timeout=TIMEOUT, headers=payloads.MARKETFLOW_HEADERS) as client:
             client.post(f"{payloads.MARKETFLOW_URL}/api/products/{payloads.DEFAULT_PRODUCT_ID}/reset")
         return True
     except Exception:

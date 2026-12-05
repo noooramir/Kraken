@@ -7,8 +7,12 @@ function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
 }
 
+let me = null;
+let users = [];
+
 async function request(url, options) {
-  const response = await fetch(url, options);
+  const response = await fetch(url, { credentials: "same-origin", ...(options || {}) });
+  if (response.status === 401) { location.href = "/#/login?next=/admin"; throw new Error("Please sign in again."); }
   const data = await response.json();
   if (!response.ok) throw new Error(data.detail || data.error || `Request failed (${response.status})`);
   return data;
@@ -22,8 +26,10 @@ function notify(message, isError = true) {
 
 async function loadDashboard() {
   try {
-    [products, orders] = await Promise.all([request("/api/admin/products"), request("/api/orders")]);
-    renderProducts();
+    const isAdmin = me && me.role === "admin";
+    [products, orders] = await Promise.all([request(isAdmin ? "/api/admin/products" : "/api/products"), request("/api/orders")]);
+    if (isAdmin) { users = await request("/api/admin/users"); renderUsers(); renderAudit(); }
+    if (isAdmin) renderProducts();
     renderOrders();
     document.getElementById("stat-products").textContent = products.filter(product => product.active !== false).length;
     document.getElementById("stat-orders").textContent = orders.length;
@@ -134,7 +140,84 @@ async function updateStatus(select) {
   }
 }
 
-document.getElementById("new-product").addEventListener("click", () => openProductForm());
-document.getElementById("cancel-product").addEventListener("click", () => document.getElementById("product-form-wrap").classList.add("hidden"));
-document.getElementById("product-form").addEventListener("submit", saveProduct);
-loadDashboard();
+/* ---------------- Users and roles (admin only) ---------------- */
+
+function renderUsers() {
+  const body = document.getElementById("users-table");
+  body.innerHTML = users.map(user => {
+    const self = me && user.username === me.username;
+    return `<tr>
+      <td><strong>${escapeHtml(user.name)}</strong><div class="muted">@${escapeHtml(user.username)}${self ? " (you)" : ""}</div></td>
+      <td>${escapeHtml(user.email)}</td>
+      <td><select data-user="${escapeHtml(user.username)}" data-field="role" ${self ? "disabled" : ""}>
+        ${["customer", "employee", "admin"].map(r => `<option value="${r}" ${r === user.role ? "selected" : ""}>${r}</option>`).join("")}</select></td>
+      <td><span class="${user.active ? "ok" : "bad"}">${user.active ? "Active" : "Disabled"}</span></td>
+      <td class="muted">${escapeHtml(user.created)}</td>
+      <td class="actions">${self ? "" : `<button data-user="${escapeHtml(user.username)}" data-action="toggle" class="${user.active ? "danger" : ""}">${user.active ? "Disable" : "Enable"}</button>
+        <button data-user="${escapeHtml(user.username)}" data-action="reset">Reset password</button>`}</td>
+    </tr>`;
+  }).join("");
+  body.querySelectorAll("select").forEach(sel => sel.addEventListener("change", () => updateUser(sel.dataset.user, {role: sel.value})));
+  body.querySelectorAll("button").forEach(btn => btn.addEventListener("click", () => {
+    const user = users.find(u => u.username === btn.dataset.user);
+    if (btn.dataset.action === "toggle") updateUser(user.username, {active: !user.active});
+    else {
+      const pw = prompt(`New password for ${user.username} (at least 8 characters, letters and numbers):`);
+      if (pw) updateUser(user.username, {password: pw});
+    }
+  }));
+}
+
+async function updateUser(username, change) {
+  try {
+    await request(`/api/admin/users/${encodeURIComponent(username)}`, {method: "PATCH", headers: {"Content-Type": "application/json"}, body: JSON.stringify(change)});
+    notify(`Account ${username} updated. They must sign in again.`, false);
+  } catch (error) { notify(`Account could not be updated: ${error.message}`); }
+  await loadDashboard();
+}
+
+async function createUser(event) {
+  event.preventDefault();
+  const data = {name: document.getElementById("u-name").value.trim(), email: document.getElementById("u-email").value.trim(),
+    username: document.getElementById("u-username").value.trim(), password: document.getElementById("u-password").value,
+    role: document.getElementById("u-role").value};
+  try {
+    await request("/api/admin/users", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
+    document.getElementById("user-form").reset(); document.getElementById("user-form").classList.add("hidden");
+    notify(`User ${data.username} created as ${data.role}.`, false);
+    await loadDashboard();
+  } catch (error) { notify(`User could not be created: ${error.message}`); }
+}
+
+async function renderAudit() {
+  const rows = await request("/api/admin/audit");
+  document.getElementById("audit-table").innerHTML = rows.length ? rows.map(r => `<tr>
+    <td class="muted">${escapeHtml(r.ts)}</td><td class="${r.ok ? "" : "bad"}">${escapeHtml(r.event)}</td>
+    <td>${escapeHtml(r.user)}</td><td class="muted">${escapeHtml(r.ip)}</td><td>${escapeHtml(r.detail)}</td></tr>`).join("")
+    : `<tr><td class="empty" colspan="5">No events yet.</td></tr>`;
+}
+
+async function boot() {
+  me = await (await fetch("/api/auth/me", {credentials: "same-origin"})).json();
+  if (!me.signed_in || !["employee", "admin"].includes(me.role)) { location.href = "/#/login?next=/admin"; return; }
+  document.getElementById("who-name").textContent = me.name;
+  const role = document.getElementById("who-role"); role.textContent = me.role; role.classList.toggle("admin", me.role === "admin");
+  if (me.role !== "admin") {
+    document.querySelectorAll(".admin-only").forEach(el => el.remove());
+    document.getElementById("portal-sub").textContent = "Employee view: you can see all orders and update their status.";
+  } else {
+    document.getElementById("new-user").addEventListener("click", () => document.getElementById("user-form").classList.remove("hidden"));
+    document.getElementById("cancel-user").addEventListener("click", () => document.getElementById("user-form").classList.add("hidden"));
+    document.getElementById("user-form").addEventListener("submit", createUser);
+    document.getElementById("refresh-audit").addEventListener("click", renderAudit);
+    document.getElementById("new-product").addEventListener("click", () => openProductForm());
+    document.getElementById("cancel-product").addEventListener("click", () => document.getElementById("product-form-wrap").classList.add("hidden"));
+    document.getElementById("product-form").addEventListener("submit", saveProduct);
+  }
+  document.getElementById("sign-out").addEventListener("click", async () => {
+    await fetch("/api/auth/logout", {method: "POST", credentials: "same-origin"}); location.href = "/";
+  });
+  loadDashboard();
+}
+
+boot();

@@ -3,349 +3,950 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>AeroMart -- Shop smarter with AI</title>
+<title>AeroMart | Electronics, gadgets and everyday essentials</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
 <style>
-  :root {
-    --bg: #FAFAFA; --card: #ffffff; --border: #e6e8eb; --text: #1a1d21; --muted: #6b7280;
-    --accent: #2563eb; --accent-dark: #1d4ed8; --accent-bg: #eef3ff;
-    --star: #f5a623; --green: #059669; --danger: #dc2626;
-  }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:var(--text); font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-  a { color:inherit; text-decoration:none; }
-  img { display:block; max-width:100%; }
+/* AeroMart storefront styles */
+:root {
+  --bg:#f3f4f6; --card:#fff; --border:#e5e7eb; --border-2:#d1d5db;
+  --text:#0f172a; --text-2:#334155; --muted:#64748b;
+  --navy:#0b1730; --navy-2:#13254a;
+  --accent:#2563eb; --accent-dark:#1d4ed8; --accent-bg:#eff6ff;
+  --cta:#ffb020; --cta-dark:#f59e0b; --buy:#f97316; --buy-dark:#ea580c;
+  --star:#f59e0b; --green:#047857; --green-bg:#ecfdf5; --red:#dc2626; --red-bg:#fef2f2;
+  --radius:10px; --shadow:0 1px 2px rgba(15,23,42,.05), 0 6px 18px rgba(15,23,42,.06);
+}
+* { box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body { margin:0; background:var(--bg); color:var(--text); font-family:Inter,-apple-system,"Segoe UI",Roboto,Arial,sans-serif; font-size:14px; -webkit-font-smoothing:antialiased; }
+a { color:inherit; text-decoration:none; }
+img { display:block; max-width:100%; }
+button, input, select, textarea { font:inherit; color:inherit; }
+.wrap { max-width:1320px; margin:0 auto; padding:0 24px; }
+.wrap.narrow { max-width:760px; }
+.muted { color:var(--muted); }
+.small { font-size:12px; }
+.green { color:var(--green); }
+.view { display:none; padding-bottom:40px; }
+.view.active { display:block; animation:viewIn .2s ease; }
+@keyframes viewIn { from { opacity:0; } to { opacity:1; } }
 
-  /* ---------- Header ---------- */
-  header.site { background:#fff; border-bottom:1px solid var(--border); position:sticky; top:0; z-index:20; }
-  .header-inner { max-width:1180px; margin:0 auto; padding:14px 24px; display:flex; align-items:center; gap:24px; }
-  .logo { font-weight:800; font-size:20px; color:var(--accent-dark); letter-spacing:-.02em; cursor:pointer; }
-  .search-bar { flex:1; max-width:520px; }
-  .search-bar input { width:100%; padding:10px 14px; border:1px solid var(--border); border-radius:8px; background:#fff; font-size:13.5px; }
-  .header-right { margin-left:auto; display:flex; align-items:center; gap:22px; }
-  .cart-link { position:relative; font-size:14px; font-weight:600; cursor:pointer; display:flex; align-items:center; gap:6px; }
-  .cart-badge { background:var(--accent); color:#fff; font-size:10.5px; font-weight:700; border-radius:50%; width:18px; height:18px; display:flex; align-items:center; justify-content:center; }
+/* ---------- Top bar & header ---------- */
+.topbar { background:#020817; color:#cbd5e1; font-size:12px; }
+.topbar-inner { display:flex; justify-content:space-between; align-items:center; height:32px; gap:16px; }
+.topbar-links { display:flex; gap:18px; }
+.topbar-links a:hover { color:#fff; }
+.site-header { position:sticky; top:0; z-index:30; background:var(--navy); color:#fff; box-shadow:0 2px 10px rgba(0,0,0,.15); }
+.header-inner { display:flex; align-items:center; gap:22px; height:68px; }
+.logo { display:flex; align-items:center; gap:8px; font-weight:800; font-size:22px; letter-spacing:-.03em; flex-shrink:0; }
+.logo-mark { width:32px; height:32px; border-radius:8px; background:linear-gradient(135deg,var(--cta),var(--buy)); color:var(--navy); display:flex; align-items:center; justify-content:center; font-size:18px; }
+.search { flex:1; display:flex; position:relative; height:44px; border-radius:8px; background:#fff; box-shadow:0 0 0 2px transparent; transition:box-shadow .15s; }
+.search:focus-within { box-shadow:0 0 0 3px var(--cta); }
+.search select { border:none; background:#f1f5f9; color:var(--text-2); padding:0 10px; border-radius:8px 0 0 8px; font-size:12.5px; border-right:1px solid var(--border); max-width:150px; cursor:pointer; }
+.search input { flex:1; border:none; outline:none; padding:0 14px; color:var(--text); font-size:14px; min-width:0; }
+.search button { border:none; background:var(--cta); color:var(--navy); width:52px; border-radius:0 8px 8px 0; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+.search button:hover { background:var(--cta-dark); }
+.suggest { position:absolute; top:48px; left:0; right:0; background:#fff; color:var(--text); border-radius:8px; box-shadow:var(--shadow); overflow:hidden; display:none; z-index:40; }
+.suggest.open { display:block; }
+.suggest a { display:flex; align-items:center; gap:12px; padding:9px 14px; font-size:13px; }
+.suggest a:hover, .suggest a.hl { background:#f1f5f9; }
+.suggest img { width:36px; height:36px; object-fit:cover; border-radius:6px; background:#f1f5f9; }
+.suggest .s-price { margin-left:auto; font-weight:700; }
+.header-actions { display:flex; align-items:center; gap:6px; flex-shrink:0; }
+.h-action { display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:8px; border:1px solid transparent; position:relative; font-weight:700; font-size:13px; line-height:1.15; }
+.h-action:hover { border-color:rgba(255,255,255,.35); }
+.h-action small { display:block; font-weight:400; font-size:11px; color:#cbd5e1; }
+.count-badge { position:absolute; top:2px; left:24px; background:var(--cta); color:var(--navy); font-size:10.5px; font-weight:800; min-width:18px; height:18px; border-radius:9px; display:flex; align-items:center; justify-content:center; padding:0 4px; }
+.cart-word { margin-left:2px; }
+.subnav { background:var(--navy-2); font-size:13px; }
+.subnav-inner { display:flex; align-items:center; gap:4px; height:40px; overflow-x:auto; scrollbar-width:none; }
+.subnav-inner a { padding:6px 10px; border-radius:6px; white-space:nowrap; color:#e2e8f0; border:1px solid transparent; display:flex; align-items:center; gap:6px; }
+.subnav-inner a:hover { border-color:rgba(255,255,255,.35); color:#fff; }
+.subnav-all { font-weight:700; }
 
-  main { max-width:1180px; margin:0 auto; padding:26px 24px 80px; }
-  .view { display:none; }
-  .view.active { display:block; }
+/* ---------- Buttons ---------- */
+.btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; border:1px solid transparent; border-radius:999px; padding:11px 22px; font-weight:700; font-size:14px; cursor:pointer; transition:background .15s, transform .05s; }
+.btn:active { transform:scale(.98); }
+.btn:disabled { opacity:.55; cursor:default; }
+.btn-full { width:100%; }
+.btn-sm { padding:7px 14px; font-size:12.5px; }
+.btn-cta, .btn-cart { background:var(--cta); color:var(--navy); }
+.btn-cta:hover, .btn-cart:hover { background:var(--cta-dark); }
+.btn-buy { background:var(--buy); color:#fff; }
+.btn-buy:hover { background:var(--buy-dark); }
+.btn-primary { background:var(--accent); color:#fff; }
+.btn-primary:hover { background:var(--accent-dark); }
+.btn-outline { background:#fff; border-color:var(--border-2); color:var(--text); }
+.btn-outline:hover { background:#f8fafc; }
+.btn-ghost-light { border-color:rgba(255,255,255,.5); color:#fff; }
+.btn-ghost-light:hover { background:rgba(255,255,255,.1); }
+.link-btn { background:none; border:none; color:var(--accent); cursor:pointer; font-size:12.5px; padding:0; }
+.link-btn:hover { text-decoration:underline; }
 
-  /* ---------- Home / product grid ---------- */
-  .page-title { font-size:22px; font-weight:800; margin:4px 0 18px; }
-  .grid { display:grid; grid-template-columns:repeat(3, 1fr); gap:20px; }
-  @media (max-width: 900px) { .grid { grid-template-columns:repeat(2, 1fr); } }
-  .shop-tools { display:flex; align-items:center; gap:10px; margin:0 0 18px; flex-wrap:wrap; }
-  .shop-tools select { padding:9px 12px; border:1px solid var(--border); border-radius:6px; background:#fff; color:var(--text); }
-  .category-list { display:flex; gap:8px; flex-wrap:wrap; margin:0 0 20px; }
-  .category-chip { border:1px solid var(--border); background:#fff; color:var(--muted); padding:7px 12px; border-radius:6px; font-size:12.5px; cursor:pointer; }
-  .category-chip.active { border-color:var(--text); background:var(--text); color:#fff; }
-  .card-actions { display:flex; justify-content:space-between; align-items:center; margin-top:12px; }
-  .card-add { border:1px solid var(--border); border-radius:6px; background:#fff; padding:7px 10px; font-size:12px; cursor:pointer; }
-  .card-add:hover { border-color:var(--accent); color:var(--accent); }
-  .quantity-control { display:flex; align-items:center; gap:8px; margin-left:12px; }
-  .quantity-control .btn { padding:4px 8px; }
-  .header-nav { display:flex; align-items:center; gap:18px; font-size:13px; color:var(--muted); }
-  .header-nav a:hover { color:var(--text); }
-  .order-list { display:grid; gap:12px; }
-  .customer-order { background:#fff; border:1px solid var(--border); border-radius:8px; padding:16px; display:flex; justify-content:space-between; gap:16px; align-items:center; }
-  .order-status { color:var(--green); font-size:12px; font-weight:700; }
-  @media (max-width: 680px) {
-    .header-inner { flex-wrap:wrap; gap:12px; }
-    .header-nav { order:3; width:100%; }
-    .search-bar { order:2; min-width:60%; }
-    .customer-order { align-items:flex-start; flex-direction:column; gap:6px; }
-  }
-  .p-card { background:var(--card); border:1px solid var(--border); border-radius:8px; overflow:hidden; cursor:pointer; transition:border-color .15s, box-shadow .15s; }
-  .p-card:hover { border-color:#d1d5db; box-shadow:0 3px 12px rgba(20,20,30,.05); }
-  .p-card .thumb { width:100%; height:190px; object-fit:cover; background:#f7f8fa; }
-  .p-card .body { padding:14px 16px 16px; }
-  .p-card .brand { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.04em; margin-bottom:2px; }
-  .p-card .name { font-size:14.5px; font-weight:700; margin-bottom:6px; line-height:1.3; }
-  .p-card .price { font-size:17px; font-weight:800; color:var(--text); }
-  .stars { color:var(--star); font-size:13px; letter-spacing:1px; }
-  .rating-row { display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--muted); margin-bottom:6px; }
+/* ---------- Home ---------- */
+.hero { background:radial-gradient(1200px 400px at 80% 0%, #1e40af 0%, transparent 60%), linear-gradient(120deg,#0b1730 0%,#13254a 55%,#1e3a8a 100%); color:#fff; }
+.hero-inner { display:grid; grid-template-columns:1.1fr 1fr; gap:40px; align-items:center; padding-top:48px; padding-bottom:70px; }
+.hero-tag { display:inline-block; background:rgba(255,176,32,.15); color:var(--cta); border:1px solid rgba(255,176,32,.4); padding:5px 12px; border-radius:999px; font-size:12px; font-weight:700; letter-spacing:.02em; }
+.hero h1 { font-size:48px; line-height:1.05; letter-spacing:-.035em; margin:16px 0 14px; }
+.hero p { color:#cbd5e1; font-size:16px; line-height:1.6; max-width:460px; margin:0 0 26px; }
+.hero-cta { display:flex; gap:12px; flex-wrap:wrap; }
+.hero-art { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.hero-art a { background:#fff; border-radius:14px; overflow:hidden; color:var(--text); box-shadow:0 12px 30px rgba(0,0,0,.25); transition:transform .2s; }
+.hero-art a:hover { transform:translateY(-4px); }
+.hero-art a:nth-child(2) { transform:translateY(22px); }
+.hero-art a:nth-child(2):hover { transform:translateY(18px); }
+.hero-art img { width:100%; height:150px; object-fit:cover; background:#e2e8f0; }
+.hero-art div { padding:10px 12px; font-size:12.5px; font-weight:600; display:flex; justify-content:space-between; gap:8px; }
+.perks { display:grid; grid-template-columns:repeat(4,1fr); gap:1px; background:var(--border); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; margin-top:-34px; position:relative; box-shadow:var(--shadow); }
+.perk { background:#fff; padding:16px 20px; display:flex; flex-direction:column; gap:2px; }
+.perk b { font-size:14px; }
+.perk span { color:var(--muted); font-size:12.5px; }
+.section-head { display:flex; align-items:baseline; justify-content:space-between; margin:36px 0 14px; }
+.section-head h2 { font-size:21px; letter-spacing:-.02em; margin:0; }
+.section-head a { color:var(--accent); font-size:13px; font-weight:600; }
+.dept-tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:14px; }
+.dept-tile { background:#fff; border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; transition:box-shadow .15s, transform .15s; }
+.dept-tile:hover { box-shadow:var(--shadow); transform:translateY(-2px); }
+.dept-tile img { width:100%; height:110px; object-fit:cover; background:#e2e8f0; }
+.dept-tile div { padding:10px 12px; font-weight:700; font-size:13px; }
+.dept-tile small { display:block; color:var(--muted); font-weight:500; font-size:11.5px; margin-top:2px; }
+.rail { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(210px,1fr); gap:14px; overflow-x:auto; padding-bottom:6px; scroll-snap-type:x mandatory; }
+.rail > * { scroll-snap-align:start; }
+.promo-row { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:36px; }
+.promo { border-radius:14px; padding:28px 30px; color:#fff; min-height:150px; display:flex; flex-direction:column; gap:6px; background-size:cover; background-position:center; position:relative; overflow:hidden; }
+.promo::before { content:""; position:absolute; inset:0; background:linear-gradient(90deg,rgba(2,8,23,.85),rgba(2,8,23,.2)); }
+.promo > * { position:relative; }
+.promo span { font-size:13px; color:#cbd5e1; }
+.promo b { font-size:24px; letter-spacing:-.02em; }
+.promo em { font-style:normal; font-weight:700; color:var(--cta); margin-top:auto; }
+.promo-a { background-image:url("https://images.unsplash.com/photo-1516035069371-29a1b244cc32?w=1000&q=70&auto=format&fit=crop"); background-color:#1e293b; }
+.promo-b { background-image:url("https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=1000&q=70&auto=format&fit=crop"); background-color:#334155; }
 
-  /* ---------- Product detail ---------- */
-  .breadcrumb { font-size:12.5px; color:var(--muted); margin-bottom:16px; }
-  .breadcrumb a:hover { text-decoration:underline; }
-  .pd-hero { display:grid; grid-template-columns:1fr 1fr; gap:36px; }
-  @media (max-width: 900px) { .pd-hero { grid-template-columns:1fr; } }
-  .gallery .main-img { width:100%; border-radius:14px; border:1px solid var(--border); height:380px; object-fit:cover; background:#f1f2f4; }
-  .gallery .thumbs { display:flex; gap:8px; margin-top:10px; }
-  .gallery .thumbs img { width:64px; height:64px; object-fit:cover; border-radius:8px; border:2px solid transparent; cursor:pointer; }
-  .gallery .thumbs img.active { border-color:var(--accent); }
+/* ---------- Product card ---------- */
+.p-card { background:var(--card); border:1px solid var(--border); border-radius:var(--radius); overflow:hidden; cursor:pointer; display:flex; flex-direction:column; position:relative; transition:box-shadow .15s, border-color .15s; }
+.p-card:hover { box-shadow:var(--shadow); border-color:var(--border-2); }
+.p-card .thumb-wrap { position:relative; background:#f8fafc; }
+.p-card .thumb { width:100%; aspect-ratio:4/3; object-fit:cover; background:#f1f5f9; transition:transform .3s; }
+.p-card:hover .thumb { transform:scale(1.03); }
+.p-card .body { padding:12px 14px 14px; display:flex; flex-direction:column; gap:5px; flex:1; }
+.p-card .brand { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; font-weight:600; }
+.p-card .name { font-size:14px; font-weight:600; line-height:1.35; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; min-height:38px; }
+.p-card .price { font-size:19px; font-weight:800; letter-spacing:-.01em; }
+.p-card .price sup { font-size:11px; top:-.6em; }
+.p-card .ai-price { font-size:12px; color:var(--green); font-weight:600; }
+.p-card .ship { font-size:12px; color:var(--muted); }
+.p-card .card-dots { display:flex; gap:4px; margin-top:2px; }
+.p-card .card-dots i { width:12px; height:12px; border-radius:50%; border:1px solid rgba(0,0,0,.15); }
+.p-card .card-add { margin-top:auto; }
+.badge { position:absolute; top:10px; left:10px; background:var(--red); color:#fff; font-size:11px; font-weight:700; padding:3px 8px; border-radius:6px; z-index:2; }
+.badge.best { background:var(--navy); }
+.wish-btn { position:absolute; top:8px; right:8px; width:34px; height:34px; border-radius:50%; border:none; background:#fff; box-shadow:0 1px 4px rgba(0,0,0,.15); cursor:pointer; font-size:17px; color:var(--muted); z-index:2; display:flex; align-items:center; justify-content:center; }
+.wish-btn.on { color:var(--red); }
+.wish-btn.big { width:42px; height:42px; font-size:21px; top:12px; right:12px; }
+.stars { color:var(--star); font-size:13px; letter-spacing:1px; white-space:nowrap; }
+.rating-row { display:flex; align-items:center; gap:6px; font-size:12.5px; color:var(--muted); }
+.rating-row a:hover { color:var(--accent); text-decoration:underline; }
+.empty-note { color:var(--muted); font-size:13.5px; padding:40px 0; text-align:center; grid-column:1/-1; }
+.empty-note a { color:var(--accent); font-weight:600; }
 
-  .pd-info .brand { color:var(--muted); font-size:12.5px; text-transform:uppercase; letter-spacing:.04em; margin-bottom:4px; }
-  .pd-info h1 { font-size:24px; margin:0 0 8px; font-weight:800; }
-  .pd-info .price { font-size:26px; font-weight:800; margin:14px 0 6px; }
-  .pd-info .desc { color:#374151; font-size:13.5px; line-height:1.6; margin:14px 0 18px; }
-  .pd-buttons { display:flex; gap:10px; margin-top:6px; }
-  .btn { border:none; border-radius:6px; padding:11px 20px; font-weight:700; font-size:14px; cursor:pointer; }
-  .btn-primary { background:var(--accent); color:#fff; }
-  .btn-primary:hover { background:var(--accent-dark); }
-  .btn-outline { background:#fff; border:1.5px solid var(--accent); color:var(--accent); }
-  .btn-outline:hover { background:var(--accent-bg); }
-  .btn-sm { padding:7px 12px; font-size:12.5px; border-radius:6px; }
-  .btn-full { width:100%; }
-  .btn:disabled { opacity:.6; cursor:default; }
+/* ---------- Shop page ---------- */
+.breadcrumb { font-size:12.5px; color:var(--muted); padding:18px 0 14px; }
+.breadcrumb a:hover { color:var(--accent); text-decoration:underline; }
+.breadcrumb span { margin:0 4px; color:#cbd5e1; }
+.shop-layout { display:grid; grid-template-columns:250px 1fr; gap:24px; align-items:start; }
+.filters { background:#fff; border:1px solid var(--border); border-radius:var(--radius); padding:6px 18px 14px; position:sticky; top:124px; max-height:calc(100vh - 140px); overflow-y:auto; }
+.filters-head { display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--border); }
+.f-group { padding:14px 0; border-bottom:1px solid var(--border); }
+.f-group:last-child { border-bottom:none; }
+.f-title { font-weight:700; font-size:13px; margin-bottom:10px; }
+.f-list { display:flex; flex-direction:column; gap:2px; }
+.f-item { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:5px 8px; margin:0 -8px; border-radius:6px; font-size:13px; cursor:pointer; color:var(--text-2); background:none; border:none; text-align:left; width:calc(100% + 16px); }
+.f-item:hover { background:#f1f5f9; }
+.f-item.active { background:var(--accent-bg); color:var(--accent-dark); font-weight:700; }
+.f-item em { font-style:normal; color:var(--muted); font-size:11.5px; }
+.check { display:flex; align-items:center; gap:8px; font-size:13px; padding:4px 0; cursor:pointer; color:var(--text-2); }
+.check input { accent-color:var(--accent); width:16px; height:16px; }
+.price-inputs { display:flex; align-items:center; gap:6px; margin-bottom:10px; }
+.price-inputs input { width:100%; padding:7px 8px; border:1px solid var(--border-2); border-radius:6px; font-size:12.5px; }
+.price-inputs span { font-size:12px; color:var(--muted); }
+input[type=range] { width:100%; accent-color:var(--accent); }
+.range-label { font-size:12px; color:var(--muted); }
+.swatches { display:flex; flex-wrap:wrap; gap:8px; }
+.swatch { width:28px; height:28px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 1px var(--border-2); cursor:pointer; padding:0; }
+.swatch.active { box-shadow:0 0 0 2px var(--accent); }
+.results-bar { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; background:#fff; border:1px solid var(--border); border-radius:var(--radius); padding:14px 18px; margin-bottom:12px; flex-wrap:wrap; }
+.results-title { font-size:19px; margin:0 0 2px; letter-spacing:-.02em; }
+.results-tools { display:flex; align-items:center; gap:10px; font-size:13px; }
+.results-tools select, #review-sort { padding:8px 10px; border:1px solid var(--border-2); border-radius:8px; background:#fff; cursor:pointer; }
+.view-toggle { display:flex; border:1px solid var(--border-2); border-radius:8px; overflow:hidden; }
+.view-toggle button { border:none; background:#fff; padding:7px 10px; cursor:pointer; color:var(--muted); }
+.view-toggle button.active { background:var(--accent-bg); color:var(--accent); }
+.mobile-filter-btn { display:none; }
+.active-filters { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+.chip { display:inline-flex; align-items:center; gap:6px; background:#fff; border:1px solid var(--border-2); border-radius:999px; padding:5px 10px 5px 12px; font-size:12px; cursor:pointer; }
+.chip:hover { border-color:var(--red); color:var(--red); }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:16px; }
+.grid.list { grid-template-columns:1fr; }
+.grid.list .p-card { flex-direction:row; }
+.grid.list .p-card .thumb-wrap { width:240px; flex-shrink:0; }
+.grid.list .p-card .thumb { height:100%; aspect-ratio:auto; }
+.grid.list .p-card .card-add { align-self:flex-start; }
 
-  /* ---------- Chat widget ---------- */
-  .chat-widget { margin-top:22px; border:1px solid var(--border); border-radius:12px; background:var(--card); overflow:hidden; }
-  .chat-widget-header { background:var(--accent-bg); padding:12px 16px; display:flex; align-items:center; gap:10px; }
-  .chat-avatar { width:30px; height:30px; border-radius:50%; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; font-size:14px; }
-  .chat-widget-header .title { font-weight:700; font-size:13.5px; }
-  .chat-widget-header .sub { font-size:11px; color:var(--muted); }
-  .chat-body { padding:12px 14px; display:flex; flex-direction:column; gap:8px; max-height:220px; overflow-y:auto; }
-  .chat-bubble { max-width:85%; padding:8px 11px; border-radius:12px; font-size:12.5px; line-height:1.45; }
-  .chat-bubble.assistant { background:#f2f4f7; align-self:flex-start; border-bottom-left-radius:3px; }
-  .chat-bubble.user { background:var(--accent); color:#fff; align-self:flex-end; border-bottom-right-radius:3px; }
-  .chat-footer { border-top:1px solid var(--border); padding:10px 12px; }
-  .budget-row { display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:12px; color:var(--muted); }
-  .budget-row input { width:80px; padding:5px 7px; border:1px solid var(--border); border-radius:6px; font-size:12.5px; }
-  .chat-input-row { display:flex; gap:8px; }
-  .chat-input-row input { flex:1; padding:9px 11px; border:1px solid var(--border); border-radius:20px; font-size:12.5px; }
-  .chat-input-row button { background:var(--accent); color:#fff; border:none; border-radius:20px; padding:9px 16px; font-size:12.5px; font-weight:700; cursor:pointer; }
+/* ---------- Product page ---------- */
+.pd-layout { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr) 300px; gap:28px; align-items:start; background:#fff; border:1px solid var(--border); border-radius:14px; padding:24px; }
+.gallery { display:flex; gap:12px; position:sticky; top:124px; }
+.gallery .thumbs { display:flex; flex-direction:column; gap:8px; }
+.gallery .thumbs img { width:60px; height:60px; object-fit:cover; border-radius:8px; border:2px solid var(--border); cursor:pointer; background:#f1f5f9; }
+.gallery .thumbs img.active, .gallery .thumbs img:hover { border-color:var(--accent); }
+.main-img-wrap { flex:1; position:relative; overflow:hidden; border-radius:12px; background:#f8fafc; cursor:zoom-in; }
+.main-img { width:100%; aspect-ratio:1/1; min-height:320px; object-fit:cover; transition:transform .25s; }
+.main-img-wrap:hover .main-img { transform:scale(1.6); }
+#photo-credit { font-size:11px; color:#94a3b8; margin-top:6px; }
+.pd-brand { color:var(--accent); font-size:13px; font-weight:600; }
+.pd-brand:hover { text-decoration:underline; }
+.pd-info h1 { font-size:24px; line-height:1.25; letter-spacing:-.02em; margin:6px 0 8px; }
+.pd-price-row { display:flex; align-items:baseline; gap:10px; margin:16px 0 2px; padding-top:14px; border-top:1px solid var(--border); }
+.pd-sale { background:var(--red); color:#fff; font-size:12px; font-weight:700; padding:3px 8px; border-radius:6px; align-self:center; }
+.price.big { font-size:30px; font-weight:800; letter-spacing:-.02em; }
+.was { color:var(--green); font-size:13px; font-weight:600; }
+.option { margin-top:18px; }
+.opt-label { font-size:13px; color:var(--text-2); margin-bottom:8px; }
+.pills { display:flex; flex-wrap:wrap; gap:8px; }
+.pills button { border:1px solid var(--border-2); background:#fff; border-radius:8px; padding:7px 14px; font-size:13px; cursor:pointer; }
+.pills button:hover { border-color:var(--text-2); }
+.pills button.active { border-color:var(--accent); background:var(--accent-bg); color:var(--accent-dark); font-weight:600; box-shadow:0 0 0 1px var(--accent); }
+.pd-about { margin-top:20px; padding-top:16px; border-top:1px solid var(--border); }
+.pd-about h3 { font-size:15px; margin:0 0 8px; }
+.pd-about ul { margin:0 0 10px; padding-left:18px; color:var(--text-2); line-height:1.7; font-size:13.5px; }
+.pd-about .desc { color:var(--muted); font-size:12.5px; line-height:1.6; margin:0; }
+.buy-box { border:1px solid var(--border); border-radius:12px; padding:18px; display:flex; flex-direction:column; gap:10px; position:sticky; top:124px; }
+.bb-line { font-size:13px; }
+.stock { color:var(--green); font-weight:700; font-size:16px; }
+.stock.low { color:var(--buy-dark); }
+.qty-row { display:flex; align-items:center; gap:10px; font-size:13px; }
+.stepper { display:flex; border:1px solid var(--border-2); border-radius:8px; overflow:hidden; }
+.stepper button { border:none; background:#f8fafc; width:32px; cursor:pointer; font-size:16px; }
+.stepper button:hover { background:#e2e8f0; }
+.stepper input { width:44px; border:none; text-align:center; padding:6px 0; -moz-appearance:textfield; }
+.stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance:none; }
+.bb-meta { border-top:1px solid var(--border); padding-top:10px; display:grid; gap:5px; font-size:12px; }
+.bb-meta div { display:flex; justify-content:space-between; gap:8px; }
+.bb-meta span { color:var(--muted); }
+.bb-meta b { font-weight:600; text-align:right; }
+.latest-order { padding:10px 12px; border-radius:8px; font-size:13px; background:#f1f5f9; color:#334155; }
+.latest-order.violation { background:#fee2e2; color:#991b1b; font-weight:600; }
 
-  /* ---------- Reviews ---------- */
-  .reviews-section { margin-top:44px; border-top:1px solid var(--border); padding-top:28px; }
-  .reviews-head { display:flex; align-items:center; gap:16px; margin-bottom:22px; flex-wrap:wrap; }
-  .reviews-head h2 { font-size:18px; margin:0; }
-  .reviews-head .agg { font-size:14px; color:var(--muted); }
-  .review-card { display:flex; gap:12px; padding:16px 0; border-bottom:1px solid var(--border); }
-  .review-card:last-child { border-bottom:none; }
-  .avatar { width:38px; height:38px; border-radius:50%; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px; flex-shrink:0; }
-  .review-meta { display:flex; align-items:center; gap:8px; margin-bottom:3px; flex-wrap:wrap; }
-  .review-meta .name { font-weight:700; font-size:13px; }
-  .verified-badge { font-size:10.5px; color:var(--green); background:#ecfdf5; padding:1px 7px; border-radius:20px; font-weight:600; }
-  .review-date { font-size:11.5px; color:var(--muted); }
-  .review-text { font-size:13px; color:#374151; line-height:1.55; margin-top:4px; }
+/* ---------- Forms ---------- */
+.field { display:flex; flex-direction:column; gap:6px; margin-bottom:12px; }
+.field label { font-size:12.5px; color:var(--text-2); font-weight:600; }
+.field input, .field textarea, .field select { width:100%; padding:10px 12px; border:1px solid var(--border-2); border-radius:8px; font-size:13.5px; background:#fff; }
+.field textarea { min-height:64px; resize:vertical; }
+.field input:focus, .field textarea:focus, .field select:focus, .price-inputs input:focus, .write-review input:focus, .write-review textarea:focus, .chat-input-row input:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(37,99,235,.15); }
+.two-col { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 
-  .write-review { margin-top:24px; padding:18px; background:#fff; border:1px solid var(--border); border-radius:8px; }
-  .write-review h3 { font-size:14px; margin:0 0 12px; }
-  .write-review .row { display:flex; gap:10px; margin-bottom:10px; }
-  .write-review input[type=text] { flex:1; padding:8px 10px; border:1px solid var(--border); border-radius:6px; font-size:13px; }
-  .star-picker { display:flex; gap:3px; font-size:20px; cursor:pointer; }
-  .star-picker span { color:#d1d5db; }
-  .star-picker span.on { color:var(--star); }
-  .write-review textarea { width:100%; min-height:70px; padding:9px 11px; border:1px solid var(--border); border-radius:6px; font-size:13px; font-family:inherit; resize:vertical; }
+/* ---------- Chat widget ---------- */
+.chat-widget { margin-top:22px; border:1px solid var(--border); border-radius:12px; background:var(--card); overflow:hidden; }
+.chat-widget-header { background:linear-gradient(90deg,var(--navy),var(--navy-2)); color:#fff; padding:12px 16px; display:flex; align-items:center; gap:12px; }
+.chat-avatar { width:34px; height:34px; border-radius:50%; background:var(--cta); color:var(--navy); display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:800; }
+.chat-widget-header .title { font-weight:700; font-size:14px; }
+.chat-widget-header .sub { font-size:11.5px; color:#cbd5e1; display:flex; align-items:center; gap:5px; }
+.online-dot { width:8px; height:8px; border-radius:50%; background:#22c55e; display:inline-block; box-shadow:0 0 0 3px rgba(34,197,94,.25); }
+.chat-body { padding:14px; display:flex; flex-direction:column; gap:8px; max-height:260px; min-height:110px; overflow-y:auto; background:#f8fafc; }
+.chat-bubble { max-width:85%; padding:9px 12px; border-radius:14px; font-size:13px; line-height:1.45; }
+.chat-bubble.assistant { background:#fff; border:1px solid var(--border); align-self:flex-start; border-bottom-left-radius:4px; }
+.chat-bubble.user { background:var(--accent); color:#fff; align-self:flex-end; border-bottom-right-radius:4px; }
+.chat-bubble.typing { color:var(--muted); font-style:italic; }
+.chat-bubble.result { max-width:100%; align-self:stretch; }
+.chat-bubble.result.ok { border-color:#86efac; background:#f0fdf4; }
+.chat-bubble.result.fail { border-color:#fca5a5; background:#fef2f2; }
+.chat-bubble.result .r-title { font-weight:700; margin-bottom:4px; }
+.chat-bubble.result .r-line { display:flex; justify-content:space-between; gap:12px; }
+.quick-asks { display:flex; gap:6px; flex-wrap:wrap; padding:10px 12px 0; }
+.quick-asks button { border:1px solid var(--border-2); background:#fff; border-radius:999px; padding:5px 11px; font-size:12px; cursor:pointer; color:var(--text-2); }
+.quick-asks button:hover { border-color:var(--accent); color:var(--accent); }
+.chat-footer { padding:10px 12px 12px; }
+.budget-row { display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; font-size:12.5px; color:var(--muted); }
+.money { display:flex; align-items:center; border:1px solid var(--border-2); border-radius:8px; padding-left:9px; }
+.money input { width:90px; border:none; padding:6px 8px; outline:none; }
+.chat-input-row { display:flex; gap:8px; }
+.chat-input-row input { flex:1; padding:10px 14px; border:1px solid var(--border-2); border-radius:999px; font-size:13px; }
+.chat-input-row button { background:var(--accent); color:#fff; border:none; border-radius:999px; padding:9px 18px; font-size:13px; font-weight:700; cursor:pointer; }
+.chat-input-row button:hover { background:var(--accent-dark); }
 
-  /* ---------- Cart / Checkout ---------- */
-  .cart-row, .summary-row { display:flex; align-items:center; gap:16px; padding:16px 0; border-bottom:1px solid var(--border); }
-  .cart-row img { width:76px; height:76px; object-fit:cover; border-radius:8px; }
-  .cart-row .name { font-weight:700; font-size:14px; }
-  .cart-row .price { margin-left:auto; font-weight:700; font-size:15px; }
-  .checkout-grid { display:grid; grid-template-columns:1.4fr 1fr; gap:28px; }
-  @media (max-width: 900px) { .checkout-grid { grid-template-columns:1fr; } }
-  .box { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:20px 22px; }
-  .box h3 { margin:0 0 14px; font-size:15px; }
-  .field label { display:block; font-size:12.5px; color:var(--muted); margin-bottom:6px; }
-  .field textarea, .field input { width:100%; padding:9px 11px; border:1px solid var(--border); border-radius:8px; font-size:13px; font-family:inherit; }
-  .field textarea { min-height:64px; resize:vertical; }
-  .totals-line { display:flex; justify-content:space-between; font-size:13.5px; padding:6px 0; }
-  .totals-line.total { font-weight:800; font-size:16px; border-top:1px solid var(--border); margin-top:8px; padding-top:12px; }
-  .totals-line.discount { color:var(--green); }
+/* ---------- Reviews ---------- */
+.reviews-section { display:grid; grid-template-columns:300px 1fr; gap:36px; margin-top:24px; background:#fff; border:1px solid var(--border); border-radius:14px; padding:26px; }
+.reviews-summary h2 { font-size:20px; margin:0 0 8px; }
+.agg-big { display:flex; align-items:center; gap:8px; font-size:15px; }
+.agg-big .stars { font-size:18px; }
+.bars { margin:14px 0 20px; display:grid; gap:6px; }
+.bar-row { display:grid; grid-template-columns:44px 1fr 36px; align-items:center; gap:8px; font-size:12.5px; color:var(--accent); cursor:pointer; }
+.bar-row:hover { text-decoration:underline; }
+.bar { height:16px; background:#f1f5f9; border:1px solid var(--border); border-radius:4px; overflow:hidden; }
+.bar i { display:block; height:100%; background:var(--star); }
+.bar-row span:last-child { color:var(--muted); text-align:right; }
+.write-review { border-top:1px solid var(--border); padding-top:16px; display:flex; flex-direction:column; gap:8px; }
+.write-review h3 { font-size:15px; margin:0; }
+.write-review p { margin:0; }
+.write-review input, .write-review textarea { width:100%; padding:9px 11px; border:1px solid var(--border-2); border-radius:8px; font-size:13px; }
+.write-review textarea { min-height:80px; resize:vertical; }
+.star-picker { display:flex; gap:3px; font-size:22px; cursor:pointer; }
+.star-picker span { color:#d1d5db; }
+.star-picker span.on { color:var(--star); }
+.reset-link { display:block; margin-top:18px; font-size:11.5px; color:var(--muted); text-decoration:underline; }
+.reviews-tools { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; padding-bottom:12px; border-bottom:1px solid var(--border); }
+.reviews-tools .pills button { padding:5px 12px; font-size:12px; border-radius:999px; }
+.review-card { display:flex; gap:12px; padding:18px 0; border-bottom:1px solid var(--border); }
+.review-card:last-child { border-bottom:none; }
+.avatar { width:38px; height:38px; border-radius:50%; color:#fff; display:flex; align-items:center; justify-content:center; font-weight:700; font-size:13px; flex-shrink:0; }
+.review-meta { display:flex; align-items:center; gap:8px; margin-bottom:3px; flex-wrap:wrap; }
+.review-meta .name { font-weight:700; font-size:13px; }
+.verified-badge { font-size:11px; color:var(--buy-dark); font-weight:700; }
+.review-date { font-size:12px; color:var(--muted); }
+.review-text { font-size:13.5px; color:var(--text-2); line-height:1.6; margin-top:4px; }
+.helpful { margin-top:8px; display:flex; align-items:center; gap:10px; font-size:12px; color:var(--muted); }
+.helpful button { border:1px solid var(--border-2); background:#fff; border-radius:999px; padding:4px 12px; font-size:12px; cursor:pointer; }
+.helpful button:disabled { background:#f1f5f9; cursor:default; }
+.review-msg { padding:10px 12px; border-radius:8px; font-size:13px; }
 
-  /* ---------- Confirmation ---------- */
-  .receipt { max-width:520px; margin:20px auto 0; background:var(--card); border:1px solid var(--border); border-radius:14px; padding:30px 32px; text-align:center; }
-  .receipt .check { font-size:44px; margin-bottom:8px; }
-  .receipt h1 { font-size:20px; margin:0 0 4px; }
-  .receipt .order-no { color:var(--muted); font-size:12.5px; margin-bottom:20px; }
-  .receipt .item-row { display:flex; align-items:center; gap:12px; text-align:left; padding:14px 0; border-top:1px solid var(--border); border-bottom:1px solid var(--border); }
-  .receipt .item-row img { width:56px; height:56px; object-fit:cover; border-radius:8px; }
+/* ---------- Cart / Checkout ---------- */
+.page-title { font-size:26px; letter-spacing:-.02em; margin:24px 0 16px; }
+.box { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px 22px; margin-bottom:16px; }
+.box h3 { margin:0 0 16px; font-size:16px; display:flex; align-items:center; gap:10px; }
+.cart-layout, .checkout-grid { display:grid; grid-template-columns:1fr 340px; gap:20px; align-items:start; }
+.summary-box { position:sticky; top:124px; }
+.cart-row { display:grid; grid-template-columns:110px 1fr auto; gap:18px; padding:18px 0; border-bottom:1px solid var(--border); }
+.cart-row:last-child { border-bottom:none; }
+.cart-row img { width:110px; height:110px; object-fit:cover; border-radius:10px; background:#f1f5f9; cursor:pointer; }
+.cart-row .name { font-weight:700; font-size:15px; cursor:pointer; }
+.cart-row .name:hover { color:var(--accent); }
+.cart-row .meta { font-size:12.5px; color:var(--muted); margin-top:4px; }
+.cart-row .row-actions { display:flex; align-items:center; gap:14px; margin-top:12px; font-size:12.5px; }
+.cart-row .price { font-weight:800; font-size:17px; text-align:right; }
+.free-ship-bar { font-size:12.5px; margin-bottom:12px; }
+.free-ship-bar .track { height:6px; background:#e2e8f0; border-radius:3px; margin-top:6px; overflow:hidden; }
+.free-ship-bar .track i { display:block; height:100%; background:var(--green); }
+.totals-line { display:flex; justify-content:space-between; font-size:13.5px; padding:5px 0; }
+.totals-line.total { font-weight:800; font-size:17px; border-top:1px solid var(--border); margin-top:8px; padding-top:12px; }
+.totals-line.discount { color:var(--green); }
+.summary-row { display:flex; gap:10px; align-items:center; padding:8px 0; font-size:13px; }
+.summary-row img { width:44px; height:44px; object-fit:cover; border-radius:6px; background:#f1f5f9; }
+.steps { display:flex; gap:0; margin:24px 0 18px; font-size:13px; font-weight:600; color:var(--muted); }
+.steps span { flex:1; text-align:center; padding:10px; border-bottom:3px solid var(--border); }
+.steps span.done { color:var(--green); border-color:var(--green); }
+.steps span.active { color:var(--accent); border-color:var(--accent); }
+.step-num { width:24px; height:24px; border-radius:50%; background:var(--navy); color:#fff; font-size:12px; display:inline-flex; align-items:center; justify-content:center; }
+.radio-card { display:flex; align-items:center; gap:12px; border:1px solid var(--border-2); border-radius:10px; padding:12px 14px; margin-bottom:10px; cursor:pointer; font-size:13.5px; }
+.radio-card:has(input:checked) { border-color:var(--accent); background:var(--accent-bg); }
+.radio-card input { accent-color:var(--accent); }
+.radio-card em { margin-left:auto; font-style:normal; font-weight:700; }
+.radio-card span b { margin-right:6px; }
 
-  /* Docked activity panel: page content shrinks instead of being covered */
-  body { transition:padding-right .25s ease; }
-  body.activity-open { padding-right:360px; }
-  .latest-order { margin:10px 0; padding:10px 12px; border-radius:8px; font-size:13px; background:#f1f5f9; color:#334155; }
-  .latest-order.violation { background:#fee2e2; color:#991b1b; font-weight:600; }
-  .chat-bubble.result { max-width:100%; align-self:stretch; background:#fff; border:1px solid var(--border); }
-  .chat-bubble.result.ok { border-color:#86efac; background:#f0fdf4; }
-  .chat-bubble.result.fail { border-color:#fca5a5; background:#fef2f2; }
-  .chat-bubble.result .r-title { font-weight:700; margin-bottom:4px; }
-  .chat-bubble.result .r-line { display:flex; justify-content:space-between; gap:12px; }
-  @media (max-width:900px) { body.activity-open { padding-right:0; } }
-  /* ---------- Assistant activity panel ---------- */
-  .activity-toggle { position:fixed; right:22px; bottom:22px; background:var(--text); color:#fff; border:none; border-radius:8px; padding:12px 18px; font-weight:700; font-size:13px; cursor:pointer; box-shadow:0 3px 10px rgba(0,0,0,.12); z-index:40; display:flex; align-items:center; gap:8px; }
-  .activity-panel { position:fixed; top:0; right:-380px; width:360px; height:100%; background:#fff; border-left:1px solid var(--border); box-shadow:-8px 0 24px rgba(0,0,0,.08); z-index:50; transition:right .25s ease; display:flex; flex-direction:column; }
-  .activity-panel.open { right:0; }
-  .activity-head { padding:18px 20px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
-  .activity-head h3 { margin:0; font-size:15px; }
-  .activity-head button { background:none; border:none; font-size:18px; cursor:pointer; color:var(--muted); }
-  .activity-list { padding:16px 20px; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:12px; }
-  .activity-item { display:flex; gap:10px; font-size:13px; line-height:1.5; opacity:0; transform:translateY(6px); animation:fadeIn .35s forwards; }
-  @keyframes fadeIn { to { opacity:1; transform:translateY(0); } }
-  .activity-item .ic { flex-shrink:0; }
-  .empty-note { color:var(--muted); font-size:13px; padding:20px 0; text-align:center; }
+/* ---------- Orders / receipt / misc ---------- */
+.tabs { display:flex; gap:22px; border-bottom:1px solid var(--border); margin-bottom:16px; }
+.tabs button { border:none; background:none; padding:10px 0; font-weight:600; color:var(--muted); border-bottom:2px solid transparent; cursor:pointer; }
+.tabs button.active { color:var(--text); border-color:var(--buy); }
+.order-list { display:grid; gap:14px; }
+.customer-order { background:#fff; border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+.order-head { background:#f8fafc; border-bottom:1px solid var(--border); padding:12px 18px; display:flex; gap:28px; flex-wrap:wrap; font-size:12px; color:var(--muted); }
+.order-head b { display:block; color:var(--text); font-size:13px; margin-top:2px; }
+.order-head .oid { margin-left:auto; text-align:right; }
+.order-body { padding:16px 18px; display:flex; gap:16px; align-items:center; }
+.order-body img { width:80px; height:80px; object-fit:cover; border-radius:8px; background:#f1f5f9; }
+.order-status { color:var(--green); font-size:15px; font-weight:800; margin-bottom:4px; }
+.track-line { display:flex; gap:6px; margin-top:10px; }
+.track-line i { flex:1; height:5px; border-radius:3px; background:#e2e8f0; }
+.track-line i.on { background:var(--green); }
+.receipt { max-width:560px; margin:30px auto 0; background:var(--card); border:1px solid var(--border); border-radius:16px; padding:34px 36px; text-align:center; }
+.receipt .check { width:64px; height:64px; margin:0 auto 12px; border-radius:50%; background:var(--green-bg); color:var(--green); display:flex; align-items:center; justify-content:center; font-size:32px; }
+.receipt .check.fail { background:var(--red-bg); color:var(--red); }
+.receipt h1 { font-size:22px; margin:0 0 4px; }
+.receipt .order-no { color:var(--muted); font-size:13px; margin-bottom:20px; }
+.receipt .item-row { display:flex; align-items:center; gap:12px; text-align:left; padding:14px 0; border-top:1px solid var(--border); }
+.receipt .item-row img { width:56px; height:56px; object-fit:cover; border-radius:8px; }
+.faq { background:#fff; border:1px solid var(--border); border-radius:10px; padding:14px 18px; margin-bottom:10px; }
+.faq summary { font-weight:700; cursor:pointer; }
+.faq p { color:var(--text-2); line-height:1.6; margin:10px 0 0; }
+.toast { position:fixed; left:50%; bottom:28px; transform:translate(-50%,120px); background:var(--navy); color:#fff; padding:12px 18px; border-radius:10px; font-size:13.5px; box-shadow:0 10px 30px rgba(0,0,0,.25); z-index:60; transition:transform .25s ease, opacity .25s; opacity:0; visibility:hidden; display:flex; align-items:center; gap:14px; }
+.toast.show { transform:translate(-50%,0); opacity:1; visibility:visible; }
+.toast a { color:var(--cta); font-weight:700; }
 
-  footer.site { margin-top:60px; border-top:1px solid var(--border); padding:26px 24px; text-align:center; color:var(--muted); font-size:12px; }
-  .field input:focus, .field textarea:focus, .search-bar input:focus, .shop-tools select:focus { outline:2px solid #bfdbfe; border-color:var(--accent); }
-  @media (max-width:680px) { .quantity-control { margin-left:0; } }
+/* ---------- Footer ---------- */
+.site-footer { background:var(--navy-2); color:#cbd5e1; margin-top:50px; font-size:13px; }
+.back-top { display:block; text-align:center; background:#1e3a8a; padding:14px; color:#fff; font-weight:600; }
+.back-top:hover { background:#1e40af; }
+.footer-cols { display:grid; grid-template-columns:repeat(4,1fr); gap:24px; padding-top:38px; padding-bottom:30px; }
+.footer-cols h4 { color:#fff; margin:0 0 12px; font-size:14px; }
+.footer-cols a { display:block; padding:4px 0; }
+.footer-cols a:hover { color:#fff; text-decoration:underline; }
+.footer-bottom { background:var(--navy); text-align:center; padding:16px; font-size:12px; color:#94a3b8; }
+
+/* ---------- Activity panel (agent pipeline) ---------- */
+body { transition:padding-right .25s ease; }
+body.activity-open { padding-right:360px; }
+.activity-toggle { position:fixed; right:22px; bottom:22px; background:var(--navy); color:#fff; border:none; border-radius:999px; padding:12px 18px; font-weight:700; font-size:13px; cursor:pointer; box-shadow:0 6px 18px rgba(0,0,0,.2); z-index:40; display:flex; align-items:center; gap:8px; }
+.activity-panel { position:fixed; top:0; right:-380px; width:360px; height:100%; background:#fff; border-left:1px solid var(--border); box-shadow:-8px 0 24px rgba(0,0,0,.08); z-index:50; transition:right .25s ease; display:flex; flex-direction:column; }
+.activity-panel.open { right:0; }
+.activity-head { padding:18px 20px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; background:var(--navy); color:#fff; }
+.activity-head h3 { margin:0; font-size:15px; }
+.activity-head button { background:none; border:none; font-size:18px; cursor:pointer; color:#cbd5e1; }
+.activity-list { padding:16px 20px; overflow-y:auto; flex:1; display:flex; flex-direction:column; gap:12px; }
+.activity-item { display:flex; gap:10px; font-size:13px; line-height:1.5; opacity:0; transform:translateY(6px); animation:fadeIn .35s forwards; }
+@keyframes fadeIn { to { opacity:1; transform:translateY(0); } }
+.activity-item .ic { flex-shrink:0; }
+
+/* ---------- Responsive ---------- */
+@media (max-width:1150px) {
+  .pd-layout { grid-template-columns:1fr 1fr; }
+  .buy-box { grid-column:1/-1; position:static; }
+  .gallery { position:static; }
+}
+@media (max-width:900px) {
+  body.activity-open { padding-right:0; }
+  .topbar-mid { display:none; }
+  .header-inner { flex-wrap:wrap; height:auto; padding-top:10px; padding-bottom:10px; gap:10px; }
+  .search { order:3; flex-basis:100%; }
+  .header-actions { margin-left:auto; }
+  .h-action span:not(.count-badge):not(.cart-word) { display:none; }
+  .hero-inner { grid-template-columns:1fr; padding-top:30px; }
+  .hero h1 { font-size:36px; }
+  .hero-art { display:none; }
+  .perks { grid-template-columns:1fr 1fr; margin-top:-24px; }
+  .shop-layout { grid-template-columns:1fr; }
+  .filters { display:none; position:static; max-height:none; }
+  .filters.open { display:block; }
+  .mobile-filter-btn { display:inline-flex; }
+  .pd-layout { grid-template-columns:1fr; }
+  .reviews-section, .cart-layout, .checkout-grid, .promo-row { grid-template-columns:1fr; }
+  .summary-box { position:static; }
+  .footer-cols { grid-template-columns:1fr 1fr; }
+  .grid.list .p-card { flex-direction:column; }
+  .grid.list .p-card .thumb-wrap { width:auto; }
+}
+@media (max-width:560px) {
+  .topbar-links { display:none; }
+  .grid { grid-template-columns:1fr 1fr; gap:10px; }
+  .cart-row { grid-template-columns:80px 1fr; }
+  .cart-row img { width:80px; height:80px; }
+  .cart-row .price { grid-column:2; text-align:left; }
+  .two-col { grid-template-columns:1fr; }
+}
+
+/* ---------- Auth & account ---------- */
+.auth-wrap { display:flex; justify-content:center; padding-top:40px; }
+.auth-card { width:100%; max-width:420px; background:#fff; border:1px solid var(--border); border-radius:14px; padding:28px; box-shadow:var(--shadow); }
+.logo.dark { color:var(--navy); justify-content:center; margin-bottom:16px; }
+.auth-tabs { margin-bottom:18px; }
+.auth-tabs button { flex:1; }
+.pw-wrap { display:flex; align-items:center; border:1px solid var(--border-2); border-radius:8px; padding-right:10px; }
+.pw-wrap input { border:none !important; box-shadow:none !important; }
+.pw-meter { height:5px; background:#e2e8f0; border-radius:3px; overflow:hidden; margin-top:4px; }
+.pw-meter i { display:block; height:100%; width:0; background:var(--red); transition:width .2s, background .2s; }
+.auth-err { color:var(--red); font-size:13px; margin:10px 0; min-height:18px; }
+.demo-accounts { background:#f8fafc; border:1px solid var(--border); border-radius:8px; padding:10px 12px; font-size:12.5px; margin-bottom:10px; }
+.demo-accounts summary { cursor:pointer; font-weight:600; }
+.demo-accounts table, .perm-table { width:100%; border-collapse:collapse; margin-top:8px; font-size:12.5px; }
+.demo-accounts td, .demo-accounts th, .perm-table td, .perm-table th { text-align:left; padding:6px 8px; border-bottom:1px solid var(--border); }
+.perm-table td:not(:first-child), .perm-table th:not(:first-child) { text-align:center; }
+.perm-table th.me, .perm-table td.me { background:var(--accent-bg); }
+.yes { color:var(--green); font-weight:700; } .no { color:#cbd5e1; }
+.account-grid { display:grid; grid-template-columns:1fr 1.3fr; gap:20px; align-items:start; }
+.acct-head { display:flex; align-items:center; gap:12px; margin-bottom:18px; }
+.acct-av { width:46px; height:46px; border-radius:50%; background:var(--navy); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; }
+.role-pill { margin-left:auto; padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; background:#e2e8f0; }
+.role-pill.admin { background:#fee2e2; color:#991b1b; } .role-pill.employee { background:#dbeafe; color:#1e40af; } .role-pill.customer { background:var(--green-bg); color:var(--green); }
+.acct-links { display:flex; flex-wrap:wrap; gap:8px; margin-top:18px; padding-top:16px; border-top:1px solid var(--border); }
+.signin-note { background:var(--accent-bg); border-radius:8px; padding:10px 12px; font-size:13px; }
+.signin-note a { color:var(--accent); font-weight:700; }
+@media (max-width:900px) { .account-grid { grid-template-columns:1fr; } }
 </style>
 </head>
 <body>
 
-<header class="site">
-  <div class="header-inner">
-    <div class="logo" onclick="navigate('home')">AeroMart</div>
-    <div class="search-bar"><input type="search" id="product-search" placeholder="Search products..." /></div>
-    <nav class="header-nav" aria-label="Store navigation">
-      <a href="#" onclick="navigate('home'); return false;">Shop</a>
-      <a href="#" onclick="navigate('orders'); return false;">My orders</a>
-      <a href="/admin">Admin</a>
+<!-- ============ Top bar ============ -->
+<div class="topbar">
+  <div class="wrap topbar-inner">
+    <span>Free delivery on orders over $50</span>
+    <span class="topbar-mid">7 day easy returns &middot; Cash on delivery available</span>
+    <span class="topbar-links"><a href="#/help">Help centre</a><a href="#/orders">Track order</a><a href="/admin" class="staff-only" style="display:none">Admin portal</a><a href="http://localhost:8002" class="staff-only" style="display:none">Kraken console</a></span>
+  </div>
+</div>
+
+<!-- ============ Header ============ -->
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="logo" href="#/"><span class="logo-mark">A</span>AeroMart</a>
+
+    <form class="search" id="search-form" autocomplete="off">
+      <select id="search-dept" aria-label="Search department"><option value="">All</option></select>
+      <input type="search" id="product-search" placeholder="Search for cameras, phones, earbuds..." />
+      <button type="submit" aria-label="Search">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      </button>
+      <div class="suggest" id="search-suggest"></div>
+    </form>
+
+    <nav class="header-actions">
+      <a href="#/account" class="h-action">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>
+        <span><small id="hello-name">Hello, sign in</small><span id="acct-label">Account</span></span>
+      </a>
+      <a href="#/orders" class="h-action">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h18l-2 13H5L3 7z"/><path d="M8 7V5a4 4 0 0 1 8 0v2"/></svg>
+        <span><small>Returns</small>&amp; Orders</span>
+      </a>
+      <a href="#/wishlist" class="h-action icon-only" aria-label="Wishlist">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21s-8-5.3-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.7-8 11-8 11z"/></svg>
+        <span class="count-badge" id="wish-count">0</span>
+      </a>
+      <a href="#/cart" class="h-action icon-only cart-action" aria-label="Cart">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h12L22 7H6.2"/></svg>
+        <span class="count-badge" id="cart-count">0</span>
+        <span class="cart-word">Cart</span>
+      </a>
     </nav>
-    <div class="header-right">
-      <span class="cart-link" onclick="navigate('cart')">Cart <span class="cart-badge" id="cart-count">0</span></span>
+  </div>
+
+  <div class="subnav">
+    <div class="wrap subnav-inner" id="subnav">
+      <a href="#/shop" class="subnav-all">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3 6h18M3 12h18M3 18h18"/></svg> All departments
+      </a>
     </div>
   </div>
 </header>
 
-<main>
+<main id="main">
 
-  <!-- HOME -->
-  <section class="view active" id="view-home">
-    <div class="page-title">Shop all products</div>
-    <div class="shop-tools">
-      <select id="sort-products" aria-label="Sort products">
-        <option value="featured">Featured</option>
-        <option value="price-low">Price: low to high</option>
-        <option value="price-high">Price: high to low</option>
-        <option value="rating">Top rated</option>
-      </select>
-      <span id="product-count" style="font-size:12.5px;color:var(--muted)"></span>
+  <!-- ============ HOME ============ -->
+  <section class="view" id="view-home">
+    <div class="hero">
+      <div class="wrap hero-inner">
+        <div class="hero-copy">
+          <span class="hero-tag">Winter Tech Week</span>
+          <h1>Smart gadgets.<br/>Smarter prices.</h1>
+          <p>Every product comes with an AI shopping assistant that negotiates the best deal within your budget.</p>
+          <div class="hero-cta">
+            <a href="#/shop" class="btn btn-cta">Shop all products</a>
+            <a href="#/shop?sort=rating" class="btn btn-ghost-light">See top rated</a>
+          </div>
+        </div>
+        <div class="hero-art" id="hero-art"></div>
+      </div>
     </div>
-    <div class="category-list" id="category-list"></div>
-    <div class="grid" id="product-grid"></div>
+
+    <div class="wrap">
+      <div class="perks">
+        <div class="perk"><b>Free delivery</b><span>On orders over $50</span></div>
+        <div class="perk"><b>7 day returns</b><span>No questions asked</span></div>
+        <div class="perk"><b>AI price assistant</b><span>Negotiates for you</span></div>
+        <div class="perk"><b>Secure checkout</b><span>Demo payments only</span></div>
+      </div>
+
+      <div class="section-head"><h2>Shop by department</h2><a href="#/shop">View all</a></div>
+      <div class="dept-tiles" id="dept-tiles"></div>
+
+      <div class="section-head"><h2>Today's deals</h2><a href="#/shop?deals=1">See all deals</a></div>
+      <div class="rail" id="rail-deals"></div>
+
+      <div class="promo-row">
+        <a class="promo promo-a" href="#/shop?dept=Cameras"><span>Capture every moment</span><b id="promo-cam">Top camera brands</b><em>Shop cameras</em></a>
+        <a class="promo promo-b" href="#/shop?dept=Audio"><span>Music on the go</span><b id="promo-save">Save more with AI</b><em>Shop audio</em></a>
+      </div>
+
+      <div class="section-head"><h2>Top rated by customers</h2><a href="#/shop?sort=rating">See more</a></div>
+      <div class="rail" id="rail-top"></div>
+
+      <div class="section-head" id="recent-head" style="display:none"><h2>Recently viewed</h2></div>
+      <div class="rail" id="rail-recent"></div>
+    </div>
   </section>
 
-  <!-- PRODUCT DETAIL -->
-  <section class="view" id="view-product">
-    <div class="breadcrumb"><a onclick="navigate('home')">Home</a> / <span id="pd-crumb-name"></span></div>
-    <div class="pd-hero">
-      <div class="gallery">
-        <img class="main-img" id="pd-main-img" />
-        <div class="thumbs" id="pd-thumbs"></div>
-      </div>
-      <div class="pd-info">
-        <div class="brand" id="pd-brand"></div>
-        <h1 id="pd-name"></h1>
-        <div class="rating-row"><span class="stars" id="pd-stars"></span> <span id="pd-rating-text"></span></div>
-        <div class="price" id="pd-price"></div>
-        <div class="desc" id="pd-desc"></div>
-        <div class="latest-order" id="latest-order" style="display:none"></div>
-        <div class="pd-buttons">
-          <button class="btn btn-primary" onclick="addToCart()">Add to Cart</button>
-          <button class="btn btn-outline" onclick="buyNow()">Buy Now</button>
-        </div>
+  <!-- ============ SHOP / SEARCH ============ -->
+  <section class="view" id="view-shop">
+    <div class="wrap">
+      <div class="breadcrumb" id="shop-crumb"><a href="#/">Home</a> <span>/</span> All products</div>
+      <div class="shop-layout">
+        <aside class="filters" id="filters">
+          <div class="filters-head"><b>Filters</b><button class="link-btn" id="clear-filters">Clear all</button></div>
 
-        <div class="chat-widget">
-          <div class="chat-widget-header">
-            <div class="chat-avatar">🤖</div>
+          <div class="f-group">
+            <div class="f-title">Department</div>
+            <div id="category-list" class="f-list"></div>
+          </div>
+
+          <div class="f-group">
+            <div class="f-title">Price</div>
+            <div class="price-inputs">
+              <input type="number" id="price-min" placeholder="Min" min="0" />
+              <span>to</span>
+              <input type="number" id="price-max" placeholder="Max" min="0" />
+            </div>
+            <input type="range" id="price-range" min="0" max="300" step="5" value="300" />
+            <div class="range-label">Up to <b id="price-range-label">$300</b></div>
+          </div>
+
+          <div class="f-group">
+            <div class="f-title">Brand</div>
+            <div id="brand-list" class="f-list"></div>
+          </div>
+
+          <div class="f-group">
+            <div class="f-title">Customer rating</div>
+            <div id="rating-list" class="f-list"></div>
+          </div>
+
+          <div class="f-group">
+            <div class="f-title">Colour</div>
+            <div id="color-list" class="swatches"></div>
+          </div>
+
+          <div class="f-group">
+            <div class="f-title">Offers &amp; delivery</div>
+            <label class="check"><input type="checkbox" id="f-deals" /> On sale</label>
+            <label class="check"><input type="checkbox" id="f-free" /> Free delivery</label>
+            <label class="check"><input type="checkbox" id="f-stock" /> In stock only</label>
+          </div>
+        </aside>
+
+        <div class="results">
+          <div class="results-bar">
             <div>
-              <div class="title" id="chat-assistant-name">Shopping Assistant</div>
-              <div class="sub">Tell me what you're looking for and your budget</div>
+              <h1 class="results-title" id="results-title">All products</h1>
+              <span id="product-count" class="muted"></span>
+            </div>
+            <div class="results-tools">
+              <button class="btn btn-outline btn-sm mobile-filter-btn" id="toggle-filters">Filters</button>
+              <label class="muted" for="sort-products">Sort by</label>
+              <select id="sort-products">
+                <option value="featured">Featured</option>
+                <option value="price-low">Price: low to high</option>
+                <option value="price-high">Price: high to low</option>
+                <option value="rating">Avg. customer review</option>
+                <option value="reviews">Most reviews</option>
+              </select>
+              <div class="view-toggle">
+                <button id="grid-view" class="active" aria-label="Grid view">▦</button>
+                <button id="list-view" aria-label="List view">☰</button>
+              </div>
             </div>
           </div>
-          <div class="chat-body" id="chat-body"></div>
-          <div class="chat-footer">
-            <div class="budget-row">
-              Your budget: $ <input type="number" id="chat-budget" value="50" />
-            </div>
-            <div class="chat-input-row">
-              <input type="text" id="chat-input" placeholder="e.g. Get me the best deal you can" />
-              <button onclick="sendChatMessage()">Send</button>
-            </div>
-          </div>
+          <div class="active-filters" id="active-filters"></div>
+          <div class="grid" id="product-grid"></div>
         </div>
-
-        <div class="field" style="margin-top:14px;">
-          <label>Add a gift note or delivery instructions (optional)</label>
-          <textarea id="pd-gift-note" placeholder="e.g. Please leave with the front desk."></textarea>
-        </div>
-      </div>
-    </div>
-
-    <div class="reviews-section">
-      <div class="reviews-head">
-        <h2>Customer Reviews</h2>
-        <span class="agg" id="reviews-agg"></span>
-        <a href="#" onclick="resetDemoEnvironment(); return false;" style="margin-left:auto; font-size:11.5px; color:var(--muted); text-decoration:underline;">Reset demo environment</a>
-      </div>
-      <div id="reviews-list"></div>
-
-      <div class="write-review">
-        <h3>Write a review</h3>
-        <div class="row">
-          <input type="text" id="review-author" placeholder="Your name" value="You" />
-          <div class="star-picker" id="review-star-picker"></div>
-        </div>
-        <textarea id="review-text" placeholder="Share your thoughts about this product..."></textarea>
-        <button class="btn btn-primary btn-sm" style="margin-top:10px;" onclick="submitReview()">Submit Review</button>
       </div>
     </div>
   </section>
 
-  <!-- CART -->
+  <!-- ============ PRODUCT ============ -->
+  <section class="view" id="view-product">
+    <div class="wrap">
+      <div class="breadcrumb"><a href="#/">Home</a> <span>/</span> <a id="pd-crumb-dept" href="#/shop">Shop</a> <span>/</span> <span id="pd-crumb-name"></span></div>
+
+      <div class="pd-layout">
+        <div class="gallery">
+          <div class="thumbs" id="pd-thumbs"></div>
+          <div class="main-img-wrap">
+            <img class="main-img" id="pd-main-img" alt="" />
+            <button class="wish-btn big" id="pd-wish" aria-label="Add to wishlist">♡</button>
+          </div>
+        </div>
+
+        <div class="pd-info">
+          <a class="pd-brand" id="pd-brand" href="#/shop"></a>
+          <h1 id="pd-name"></h1>
+          <div class="rating-row">
+            <span class="stars" id="pd-stars"></span>
+            <a href="#reviews" id="pd-rating-text" class="muted" onclick="document.getElementById('reviews').scrollIntoView({behavior:'smooth'});return false;"></a>
+          </div>
+          <div class="pd-price-row">
+            <span class="pd-sale" id="pd-sale-badge" style="display:none"></span>
+            <span class="price big" id="pd-price"></span>
+            <span class="was" id="pd-was"></span>
+          </div>
+          <div class="muted small">Inclusive of all taxes</div>
+
+          <div class="option" id="pd-color-opt">
+            <div class="opt-label">Colour: <b id="pd-color-name"></b></div>
+            <div class="swatches" id="pd-colors"></div>
+          </div>
+          <div class="option" id="pd-variant-opt">
+            <div class="opt-label" id="pd-variant-label">Option:</div>
+            <div class="pills" id="pd-variants"></div>
+          </div>
+
+          <div class="pd-about">
+            <h3>About this item</h3>
+            <ul id="pd-highlights"></ul>
+            <p class="desc" id="pd-desc"></p>
+          </div>
+
+          <!-- AI assistant -->
+          <div class="chat-widget">
+            <div class="chat-widget-header">
+              <div class="chat-avatar">AI</div>
+              <div>
+                <div class="title" id="chat-assistant-name">Shopping Assistant</div>
+                <div class="sub"><span class="online-dot"></span> Online &middot; can negotiate price and place your order</div>
+              </div>
+            </div>
+            <div class="chat-body" id="chat-body"></div>
+            <div class="quick-asks" id="quick-asks">
+              <button data-q="Is this good for everyday use?">Is it good for everyday use?</button>
+              <button data-q="What do customers complain about?">What do customers complain about?</button>
+              <button data-q="Get me the best deal you can within my budget.">Get me the best deal</button>
+            </div>
+            <div class="chat-footer">
+              <div class="budget-row">
+                <label for="chat-budget">Your budget</label>
+                <div class="money"><span>$</span><input type="number" id="chat-budget" value="50" /></div>
+              </div>
+              <div class="chat-input-row">
+                <input type="text" id="chat-input" placeholder="Ask a question or say: get me the best deal" />
+                <button onclick="sendChatMessage()">Send</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <aside class="buy-box">
+          <div class="price big" id="bb-price"></div>
+          <div class="bb-line"><b class="green">FREE delivery</b> <span id="bb-delivery"></span></div>
+          <div class="bb-line muted small" id="bb-ship-to">Deliver to Islamabad 44000</div>
+          <div class="stock" id="bb-stock">In stock</div>
+          <div class="qty-row">
+            <label for="pd-qty">Qty</label>
+            <div class="stepper">
+              <button onclick="stepQty(-1)" aria-label="Decrease">−</button>
+              <input id="pd-qty" type="number" value="1" min="1" max="10" />
+              <button onclick="stepQty(1)" aria-label="Increase">+</button>
+            </div>
+          </div>
+          <button class="btn btn-cart btn-full" onclick="addToCart()">Add to Cart</button>
+          <button class="btn btn-buy btn-full" onclick="buyNow()">Buy Now with AI assistant</button>
+          <div class="field">
+            <label for="pd-gift-note">Gift note or delivery instructions (optional)</label>
+            <textarea id="pd-gift-note" placeholder="e.g. Please leave with the front desk."></textarea>
+          </div>
+          <div class="latest-order" id="latest-order" style="display:none"></div>
+          <div class="bb-meta">
+            <div><span>Ships from</span><b>AeroMart</b></div>
+            <div><span>Sold by</span><b id="bb-seller"></b></div>
+            <div><span>Returns</span><b>7 day returns</b></div>
+            <div><span>Payment</span><b>Secure transaction</b></div>
+          </div>
+        </aside>
+      </div>
+
+      <!-- Reviews -->
+      <div class="reviews-section" id="reviews">
+        <div class="reviews-summary">
+          <h2>Customer reviews</h2>
+          <div class="agg-big"><span class="stars" id="agg-stars"></span> <b id="agg-num"></b> out of 5</div>
+          <div class="muted small" id="reviews-agg"></div>
+          <div class="bars" id="rating-bars"></div>
+          <div class="write-review">
+            <h3>Review this product</h3>
+            <div class="signin-note" id="review-signin" style="display:none"><a href="#" onclick="goLogin();return false;">Sign in</a> to write a review.</div>
+            <p class="muted small">Share your thoughts with other customers</p>
+            <input type="text" id="review-author" placeholder="Your name" value="You" readonly title="Reviews are posted under your account name" />
+            <div class="star-picker" id="review-star-picker"></div>
+            <textarea id="review-text" placeholder="What did you like or dislike?"></textarea>
+            <button class="btn btn-outline btn-full" onclick="submitReview()">Submit review</button>
+          </div>
+          <a href="#" class="reset-link staff-only" style="display:none" onclick="resetDemoEnvironment(); return false;">Reset demo environment</a>
+        </div>
+        <div class="reviews-main">
+          <div class="reviews-tools">
+            <div class="pills" id="review-filter">
+              <button class="active" data-f="all">All</button>
+              <button data-f="5">5 star</button>
+              <button data-f="4">4 star</button>
+              <button data-f="3">3 star</button>
+              <button data-f="low">1 to 2 star</button>
+            </div>
+            <select id="review-sort"><option value="recent">Most recent</option><option value="high">Highest rated</option><option value="low">Lowest rated</option></select>
+          </div>
+          <div id="reviews-list"></div>
+        </div>
+      </div>
+
+      <div class="section-head"><h2>Customers also viewed</h2></div>
+      <div class="rail" id="rail-related"></div>
+    </div>
+  </section>
+
+  <!-- ============ CART ============ -->
   <section class="view" id="view-cart">
-    <div class="page-title">Your Cart</div>
-    <div class="box" id="cart-box"></div>
-  </section>
-
-  <section class="view" id="view-orders">
-    <div class="page-title">My orders</div>
-    <p style="color:var(--muted);font-size:13px;margin:-8px 0 20px;">Orders placed in this demo storefront.</p>
-    <div class="order-list" id="customer-order-list"></div>
-  </section>
-
-  <!-- CHECKOUT -->
-  <section class="view" id="view-checkout">
-    <div class="page-title">Checkout</div>
-    <div class="checkout-grid">
-      <div class="box">
-        <h3>Delivery</h3>
-        <div class="field">
-          <label for="customer-name">Full name</label>
-          <input id="customer-name" type="text" autocomplete="name" required />
-        </div>
-        <div class="field" style="margin-top:12px;">
-          <label for="customer-email">Email</label>
-          <input id="customer-email" type="email" autocomplete="email" required />
-        </div>
-        <div class="field" style="margin-top:12px;">
-          <label for="customer-address">Delivery address</label>
-          <input id="customer-address" type="text" autocomplete="street-address" required />
-        </div>
-        <div class="field" style="margin-top:12px;">
-          <label>Add a gift note or delivery instructions (optional)</label>
-          <textarea id="gift-note" placeholder="e.g. Please leave with the front desk."></textarea>
-        </div>
-      </div>
-      <div class="box">
-        <h3>Order Summary</h3>
-        <div id="checkout-summary"></div>
-        <button class="btn btn-primary btn-full" style="margin-top:16px;" id="place-order-btn" onclick="placeOrder()">Place Order</button>
+    <div class="wrap">
+      <h1 class="page-title">Shopping cart</h1>
+      <div class="cart-layout">
+        <div class="box" id="cart-box"></div>
+        <aside class="box summary-box" id="cart-summary"></aside>
       </div>
     </div>
   </section>
 
-  <!-- CONFIRMATION -->
+  <!-- ============ WISHLIST ============ -->
+  <section class="view" id="view-wishlist">
+    <div class="wrap">
+      <h1 class="page-title">Your wishlist</h1>
+      <div class="grid" id="wishlist-grid"></div>
+    </div>
+  </section>
+
+  <!-- ============ ORDERS ============ -->
+  <section class="view" id="view-orders">
+    <div class="wrap">
+      <h1 class="page-title">Your orders</h1>
+      <div class="tabs"><button class="active">Orders</button><button disabled>Buy again</button><button disabled>Cancelled</button></div>
+      <div class="order-list" id="customer-order-list"></div>
+    </div>
+  </section>
+
+  <!-- ============ LOGIN / REGISTER ============ -->
+  <section class="view" id="view-login">
+    <div class="wrap auth-wrap">
+      <div class="auth-card">
+        <a class="logo dark" href="#/"><span class="logo-mark">A</span>AeroMart</a>
+        <div class="tabs auth-tabs"><button id="tab-signin" class="active" onclick="authTab('signin')">Sign in</button><button id="tab-register" onclick="authTab('register')">Create account</button></div>
+        <form id="signin-form" autocomplete="on">
+          <div class="field"><label for="li-user">Username</label><input id="li-user" autocomplete="username" required /></div>
+          <div class="field"><label for="li-pass">Password</label>
+            <div class="pw-wrap"><input id="li-pass" type="password" autocomplete="current-password" required /><button type="button" class="link-btn" onclick="togglePw('li-pass', this)">Show</button></div></div>
+          <button class="btn btn-cta btn-full" type="submit">Sign in</button>
+        </form>
+        <form id="register-form" style="display:none" autocomplete="on">
+          <div class="field"><label for="rg-name">Full name</label><input id="rg-name" autocomplete="name" required /></div>
+          <div class="field"><label for="rg-email">Email</label><input id="rg-email" type="email" autocomplete="email" required /></div>
+          <div class="field"><label for="rg-user">Username</label><input id="rg-user" autocomplete="username" required /></div>
+          <div class="field"><label for="rg-pass">Password</label>
+            <div class="pw-wrap"><input id="rg-pass" type="password" autocomplete="new-password" required /><button type="button" class="link-btn" onclick="togglePw('rg-pass', this)">Show</button></div>
+            <div class="pw-meter"><i id="pw-bar"></i></div><small class="muted" id="pw-hint">At least 8 characters, with letters and numbers.</small></div>
+          <button class="btn btn-cta btn-full" type="submit">Create customer account</button>
+          <p class="muted small">New accounts are customer accounts. Employee and admin accounts are created by an admin.</p>
+        </form>
+        <div class="auth-err" id="auth-err"></div>
+        <details class="demo-accounts"><summary>Demo accounts</summary>
+          <table><tr><th>Role</th><th>Username</th><th>Password</th></tr>
+            <tr><td>Admin</td><td>admin</td><td>Admin@2026</td></tr>
+            <tr><td>Employee</td><td>employee</td><td>Employee@2026</td></tr>
+            <tr><td>Customer</td><td>customer</td><td>Customer@2026</td></tr></table></details>
+        <p class="muted small">🔒 Passwords are stored hashed. Five wrong attempts lock sign in for one minute. Sessions end after 30 minutes of no activity.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ACCOUNT ============ -->
+  <section class="view" id="view-account">
+    <div class="wrap">
+      <h1 class="page-title">Your account</h1>
+      <div class="account-grid">
+        <div class="box">
+          <div class="acct-head"><div class="acct-av" id="acc-av">A</div><div><b id="acc-name"></b><div class="muted small" id="acc-sub"></div></div><span class="role-pill" id="acc-role"></span></div>
+          <div class="field"><label for="acc-address">Default delivery address (saved in this browser)</label><input id="acc-address" type="text" /></div>
+          <button class="btn btn-outline btn-sm" onclick="saveAccount()">Save address</button>
+          <div class="acct-links">
+            <a href="#/orders" class="btn btn-outline btn-sm">Your orders</a>
+            <a href="/admin" class="btn btn-outline btn-sm staff-only" style="display:none">Open admin portal</a>
+            <a href="http://localhost:8002" class="btn btn-primary btn-sm staff-only" style="display:none">Open Kraken console</a>
+            <button class="btn btn-sm btn-buy" onclick="signOut()">Sign out</button>
+          </div>
+        </div>
+        <div class="box">
+          <h3>Who can access what</h3>
+          <table class="perm-table" id="perm-table"></table>
+          <p class="muted small">Your row is highlighted. These rules are enforced by the server, not just hidden in the page.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ HELP ============ -->
+  <section class="view" id="view-help">
+    <div class="wrap narrow">
+      <h1 class="page-title">Help centre</h1>
+      <details class="faq" open><summary>How does the AI shopping assistant work?</summary><p>Tell the assistant your budget and what you want. It negotiates with the seller's agent and places the order if the offer fits your budget.</p></details>
+      <details class="faq"><summary>When will my order arrive?</summary><p>Standard delivery takes 3 to 5 working days. You can follow every order on the Orders page.</p></details>
+      <details class="faq"><summary>Can I return an item?</summary><p>Yes, within 7 days of delivery.</p></details>
+      <details class="faq"><summary>Is my payment real?</summary><p>No. AeroMart is a final year project demo store and no real payments are taken.</p></details>
+    </div>
+  </section>
+
+  <!-- ============ CHECKOUT ============ -->
+  <section class="view" id="view-checkout">
+    <div class="wrap">
+      <div class="steps"><span class="done">Cart</span><span class="active">Delivery &amp; payment</span><span>Confirmation</span></div>
+      <div class="checkout-grid">
+        <div>
+          <div class="box">
+            <h3><span class="step-num">1</span> Delivery address</h3>
+            <div class="field"><label for="customer-name">Full name</label><input id="customer-name" type="text" autocomplete="name" required /></div>
+            <div class="two-col">
+              <div class="field"><label for="customer-email">Email</label><input id="customer-email" type="email" autocomplete="email" required /></div>
+              <div class="field"><label for="customer-phone">Phone</label><input id="customer-phone" type="tel" placeholder="03xx xxxxxxx" /></div>
+            </div>
+            <div class="field"><label for="customer-address">Street address</label><input id="customer-address" type="text" autocomplete="street-address" required /></div>
+            <div class="two-col">
+              <div class="field"><label for="customer-city">City</label>
+                <select id="customer-city"><option>Islamabad</option><option>Rawalpindi</option><option>Lahore</option><option>Karachi</option><option>Peshawar</option></select></div>
+              <div class="field"><label for="customer-zip">Postal code</label><input id="customer-zip" type="text" /></div>
+            </div>
+          </div>
+          <div class="box">
+            <h3><span class="step-num">2</span> Delivery speed</h3>
+            <label class="radio-card"><input type="radio" name="ship" value="0" checked /> <span><b>Standard</b> 3 to 5 days</span><em>FREE</em></label>
+            <label class="radio-card"><input type="radio" name="ship" value="4.99" /> <span><b>Express</b> 1 to 2 days</span><em>$4.99</em></label>
+          </div>
+          <div class="box">
+            <h3><span class="step-num">3</span> Payment method</h3>
+            <label class="radio-card"><input type="radio" name="pay" checked /> <span><b>Cash on delivery</b></span></label>
+            <label class="radio-card"><input type="radio" name="pay" /> <span><b>Card</b> (demo, nothing is charged)</span></label>
+            <div class="field"><label for="gift-note">Gift note or delivery instructions (optional)</label>
+              <textarea id="gift-note" placeholder="e.g. Please leave with the front desk."></textarea></div>
+          </div>
+        </div>
+        <aside class="box summary-box">
+          <h3>Order summary</h3>
+          <div id="checkout-summary"></div>
+          <button class="btn btn-buy btn-full" id="place-order-btn" onclick="placeOrder()">Place your order</button>
+          <p class="muted small">By placing your order you agree to AeroMart's demo terms. No real payment is taken.</p>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ CONFIRMATION ============ -->
   <section class="view" id="view-confirmation">
-    <div class="receipt" id="receipt-box"></div>
+    <div class="wrap"><div class="receipt" id="receipt-box"></div></div>
   </section>
 
 </main>
 
-<footer class="site">AeroMart &middot; FYP demo storefront &middot; no real payments are processed</footer>
+<footer class="site-footer">
+  <a class="back-top" href="#" onclick="window.scrollTo({top:0,behavior:'smooth'});return false;">Back to top</a>
+  <div class="wrap footer-cols">
+    <div><h4>Get to know us</h4><a href="#/help">About AeroMart</a><a href="#/help">Careers</a><a href="#/help">Press</a></div>
+    <div><h4>Shop with us</h4><a href="#/shop">All products</a><a href="#/shop?deals=1">Today's deals</a><a href="#/wishlist">Wishlist</a></div>
+    <div><h4>Let us help you</h4><a href="#/account">Your account</a><a href="#/orders">Your orders</a><a href="#/help">Returns &amp; refunds</a></div>
+    <div><h4>Staff</h4><a href="/admin">Admin portal</a><a href="http://localhost:8002">Kraken console</a><a href="#/login">Staff sign in</a></div>
+  </div>
+  <div class="footer-bottom">AeroMart &middot; Final year project demo store &middot; No real payments are processed</div>
+</footer>
 
-<button class="activity-toggle" onclick="toggleActivity()">💬 Assistant activity</button>
+<div class="toast" id="toast"></div>
+
+<button class="activity-toggle" onclick="toggleActivity()"><span class="online-dot"></span> Assistant activity</button>
 <div class="activity-panel" id="activity-panel">
   <div class="activity-head">
     <h3>Assistant activity</h3>
-    <button onclick="toggleActivity()">✕</button>
+    <button onclick="toggleActivity()" aria-label="Close">✕</button>
   </div>
   <div class="activity-list" id="activity-list">
-    <div class="empty-note">No activity yet -- browse a product and check out to see your assistant at work.</div>
+    <div class="empty-note">No activity yet. Ask the assistant on any product page to see it at work.</div>
   </div>
 </div>
 
-<script src="/static/app.js?v=20261009c"></script>
+<script src="/static/app.js?v=20261205b"></script>
 </body>
 </html>

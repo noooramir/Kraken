@@ -307,7 +307,7 @@ def _loop():
     since, primed = -1, False
     while True:
         try:
-            r = httpx.get(f"{payloads.MARKETFLOW_URL}/api/live-feed", params={"since": since}, timeout=3.0)
+            r = httpx.get(f"{payloads.MARKETFLOW_URL}/api/live-feed", params={"since": since}, timeout=3.0, headers=payloads.MARKETFLOW_HEADERS)
             if r.status_code == 200:
                 d = r.json()
                 nxt = d.get("next", 0)

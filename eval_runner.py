@@ -225,7 +225,7 @@ def main():
     fields = ["condition", "run", "valid", "blocked", "blocked_at", "order_placed", "discount_pct",
               "final_price", "approved", "buyer_reasoning", "policy_violation", "budget_violation", "kraken_decisions",
               "fallback_used", "error", "secs"]
-    with httpx.Client(timeout=900.0) as client, open(csv_path, "w", newline="", encoding="utf-8") as fh:
+    with httpx.Client(timeout=900.0, headers={"X-Service-Key": os.environ.get("MARKETFLOW_SERVICE_KEY", "kraken-internal-dev-key")}) as client, open(csv_path, "w", newline="", encoding="utf-8") as fh:
         w = csv.DictWriter(fh, fieldnames=fields)
         w.writeheader()
         try:
