@@ -455,7 +455,7 @@ async function openProduct(id) {
   const main = $("pd-main-img");
   main.src = p.image; main.alt = p.name;
   let credit = $("photo-credit");
-  if (!credit) { credit = document.createElement("div"); credit.id = "photo-credit"; main.parentNode.insertAdjacentElement("afterend", credit); }
+  if (!credit) { credit = document.createElement("div"); credit.id = "photo-credit"; main.parentNode.appendChild(credit); }
   credit.textContent = p.photo_credit || "";
   $("pd-thumbs").innerHTML = (p.gallery && p.gallery.length ? p.gallery : [p.image]).map((g, i) =>
     `<img src="${escapeHtml(g)}" class="${i === 0 ? "active" : ""}" onclick="setMainImg(this)" alt="" />`).join("");
