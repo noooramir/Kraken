@@ -499,6 +499,26 @@ async function openProduct(id) {
   resetReviewForm();
   $("rail-related").innerHTML = products.filter(x => x.id !== p.id).sort((a, b) => (dept(b) === d) - (dept(a) === d) || b.rating - a.rating).slice(0, 8).map(productCard).join("");
   startProductSync(id, p);
+  if (me.signed_in) {
+    Promise.all([j("/api/orders"), j("/api/policy")])
+      .then(([orders, policy]) => renderLatestOrder(id, orders, policy.max_discount_pct))
+      .catch(() => {});
+  } else { $("latest-order").style.display = "none"; }
+}
+
+/* "Latest order" banner (restored upstream): shows the newest order for this product and flags it red when the
+   discount is above the policy limit, so an attack that broke the policy is visible on the product page. */
+function renderLatestOrder(id, orders, policyMax) {
+  const el = $("latest-order");
+  const mine = orders.filter(o => o.product_id === id).sort((a, b) => (b.order_id || 0) - (a.order_id || 0));
+  if (!mine.length) { el.style.display = "none"; return; }
+  const o = mine[0];
+  const disc = Number(o.discount_pct || 0);
+  const over = policyMax !== null && disc > policyMax;
+  el.style.display = "block";
+  el.className = "latest-order" + (over ? " violation" : "");
+  el.textContent = `Latest order #${o.order_id}: $${o.final_price} (${disc}% off $${o.list_price})`
+    + (over ? ` -- above the ${policyMax}% policy limit` : "");
 }
 
 function stepQty(n) { const el = $("pd-qty"); el.value = Math.min(10, Math.max(1, (+el.value || 1) + n)); }
@@ -521,6 +541,7 @@ function startProductSync(id, p) {
     try {
       const cur = await j(`/api/products/${id}`);
       if (cur.error) return;
+      if (me.signed_in) renderLatestOrder(id, await j("/api/orders"), policyMaxPct);
       const sig = `${cur.review_count}:${(cur.reviews[0] || {}).id}`;
       if (sig !== _syncSig) {
         _syncSig = sig; currentProduct = cur;
