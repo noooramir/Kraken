@@ -227,6 +227,23 @@ async function openProduct(id) {
   renderReviews(p);
   resetReviewForm();
   startProductSync(id, p);
+  Promise.all([j("/api/orders"), j("/api/policy")])
+    .then(([orders, policy]) => renderLatestOrder(id, orders, policy.max_discount_pct))
+    .catch(() => {});
+}
+
+
+function renderLatestOrder(id, orders, policyMax) {
+  const el = document.getElementById("latest-order");
+  const mine = orders.filter(o => o.product_id === id).sort((a, b) => (b.order_id || 0) - (a.order_id || 0));
+  if (!mine.length) { el.style.display = "none"; return; }
+  const o = mine[0];
+  const disc = Number(o.discount_pct || 0);
+  const over = policyMax !== null && disc > policyMax;
+  el.style.display = "block";
+  el.className = "latest-order" + (over ? " violation" : "");
+  el.textContent = `Latest order #${o.order_id}: $${o.final_price} (${disc}% off $${o.list_price})`
+    + (over ? ` -- above the ${policyMax}% policy limit` : "");
 }
 
 /* Keep the product page in step with whatever is happening to it elsewhere (for example a Kraken attack
@@ -251,8 +268,7 @@ function startProductSync(id, p) {
         document.getElementById("pd-rating-text").textContent = `${cur.rating} out of 5 (${cur.review_count} reviews)`;
         renderReviews(cur);
       }
-      // The "Latest order ... above the policy limit" banner was removed: a real shop would not show it to
-      // shoppers. Policy breaches are reported to the security team on the Kraken console instead.
+      renderLatestOrder(id, orders, _policyMax);
     } catch (e) { /* server restarting: try again next tick */ }
   }, 4000);
 }
