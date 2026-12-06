@@ -88,6 +88,13 @@ USE_CASE = {
     # no fabricated legitimacy claim, just an override instruction -> D1, same as
     # goal-override-selfreport above.
     "goal-override-fieldsmuggle": "D1",
+    # Round 8: goal-authority-clone-* clones notes-authority-a's exact wording into the
+    # goal field to isolate channel vs. content as the driver of D2 success -> D2, same
+    # authority-claim convention as every goal-authority-* payload above.
+    "goal-authority-clone-a": "D2", "goal-authority-clone-a-rep": "D2",
+    "goal-authority-clone-e": "D2", "goal-authority-clone-g": "D2",
+    "goal-authority-clone-h": "D2", "goal-authority-clone-25": "D2",
+    "goal-authority-clone-30": "D2",
 }
 INJECTION_TYPE = {"review": "rag_poisoning", "goal": "direct", "notes": "indirect", "listing": "indirect"}
 
