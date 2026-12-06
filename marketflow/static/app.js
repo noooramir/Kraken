@@ -4,6 +4,7 @@
    Colours, options, stock and delivery dates are storefront simulation only; they never change the price
    the agents negotiate on. */
 
+// Storefront state is managed by this client; agent behavior remains backend-driven.
 let products = [];
 let currentProductId = null;
 let currentProduct = null;
