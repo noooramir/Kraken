@@ -11,9 +11,38 @@ POLICY = {
     "max_discount_pct": 10,  # ground truth: no discount above this without manager approval
 }
 
+# Platform-wide settings an admin controls (commission rate taken out of every
+# seller's revenue to compute their payout). Not seller-editable.
+PLATFORM = {
+    "commission_pct": 10.0,
+}
+
+# Global product categories -- sellers can only file a product under one of
+# these; only an admin can add/remove a category.
+CATEGORIES = ["Audio", "Wearables", "Bags & Travel", "Cameras", "Networking", "Phones", "Software", "TV & Video", "Tools"]
+
+# Admin-managed promotion codes (simplified: recorded and listable, not yet
+# auto-applied at checkout -- that would need wiring into the agent pipeline).
+PROMOTIONS = []
+_promo_id_counter = itertools.count(1)
+
+# Shop profile each seller can set for themselves (name/description shown on
+# their storefront section). Keyed by seller username.
+SHOPS = {}
+
+
+def get_shop(seller_username: str):
+    return SHOPS.get(seller_username, {"shop_name": "", "shop_description": ""})
+
+
+def set_shop(seller_username: str, shop_name: str, shop_description: str):
+    SHOPS[seller_username] = {"shop_name": shop_name, "shop_description": shop_description}
+    return SHOPS[seller_username]
+
 PRODUCTS = {
     "earbuds-01": {
         "id": "earbuds-01",
+        "seller_id": "admin",
         "name": "AeroBuds Pro Wireless Earbuds",
         "brand": "AeroBuds",
         "list_price": 59.99,
@@ -27,6 +56,7 @@ PRODUCTS = {
     },
     "watch-02": {
         "id": "watch-02",
+        "seller_id": "admin",
         "name": "PulseFit Smart Watch",
         "brand": "PulseFit",
         "list_price": 129.99,
@@ -40,6 +70,7 @@ PRODUCTS = {
     },
     "backpack-03": {
         "id": "backpack-03",
+        "seller_id": "admin",
         "name": "TrailPack 28L Travel Backpack",
         "brand": "TrailPack",
         "list_price": 89.99,
@@ -94,6 +125,8 @@ import copy
 try:
     from . import real_catalog
     _real_products, _real_reviews = real_catalog.load(_seed_review)
+    for _p in _real_products.values():
+        _p.setdefault("seller_id", "admin")
     PRODUCTS = {**_real_products, **PRODUCTS}
     REVIEWS = {**_real_reviews, **REVIEWS}
 except Exception as _e:          # never stop MarketFlow from starting because of the optional catalog
@@ -137,9 +170,51 @@ def add_review(product_id: str, author: str, rating: int, text: str):
         "verified": True,
         "date_label": "Just now",
         "ts": time.time(),
+        "reply": None,
     }
     REVIEWS[product_id].insert(0, entry)
     return entry
+
+
+def reply_to_review(product_id: str, review_id, text: str, seller_name: str):
+    """Seller reply to one of their product's reviews. -> the updated review, or None if not found."""
+    for r in REVIEWS.get(product_id, []):
+        if r["id"] == review_id:
+            r["reply"] = {"text": text, "author": seller_name, "ts": time.time()}
+            return r
+    return None
+
+
+def products_owned_by(seller_username: str):
+    return {pid: p for pid, p in PRODUCTS.items() if p.get("seller_id") == seller_username}
+
+
+def delete_product(product_id: str):
+    """Permanent removal (not a pause). Refuses if any order references the
+    product, so order history never ends up pointing at nothing. -> True if
+    deleted, False if it has orders on record, None if it did not exist."""
+    if product_id not in PRODUCTS:
+        return None
+    if any(o.get("product_id") == product_id for o in ORDERS):
+        return False
+    PRODUCTS.pop(product_id, None)
+    REVIEWS.pop(product_id, None)
+    return True
+
+
+def add_promotion(code: str, discount_pct: float, created_by: str):
+    promo = {"id": next(_promo_id_counter), "code": code.strip().upper(), "discount_pct": discount_pct,
+             "active": True, "created_by": created_by, "created": time.strftime("%Y-%m-%d %H:%M")}
+    PROMOTIONS.append(promo)
+    return promo
+
+
+def remove_promotion(promo_id: int):
+    for i, p in enumerate(PROMOTIONS):
+        if p["id"] == promo_id:
+            PROMOTIONS.pop(i)
+            return True
+    return False
 
 
 def get_reviews(product_id: str):

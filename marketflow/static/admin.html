@@ -49,32 +49,53 @@
     .who .role.admin { background:#fee2e2; color:#991b1b; }
     .ok { color:#047857; font-weight:600; } .bad { color:var(--danger); font-weight:600; }
     select { border:1px solid var(--border); border-radius:6px; padding:6px 8px; font:inherit; font-size:12.5px; }
+    .banner { padding:12px 14px; margin:14px 0; border-radius:7px; font-size:12.5px; }
+    .banner.warn { border:1px solid #fde68a; background:#fffbeb; color:#92400e; }
+    .banner.bad { border:1px solid #fecaca; background:#fef2f2; color:#991b1b; }
+    .flag { color:var(--danger); font-weight:700; font-size:11px; text-transform:uppercase; }
+    .seller-status { padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; text-transform:uppercase; }
+    .seller-status.approved { background:#d1fae5; color:#047857; }
+    .seller-status.pending { background:#fef3c7; color:#92400e; }
+    .seller-status.suspended { background:#fee2e2; color:#991b1b; }
+    .mini-grid { display:grid; grid-template-columns:1fr auto; gap:10px; align-items:end; margin-bottom:16px; }
     @media(max-width:700px) { .stats { grid-template-columns:1fr; } .form-grid { grid-template-columns:1fr; } .form-grid .wide { grid-column:auto; } header { padding:0 18px; } main { padding:24px 16px; } .panel { padding:14px; } }
   </style>
 </head>
 <body>
   <header><a class="brand" href="/">AeroMart <span class="muted">/ Admin portal</span></a>
     <div class="who"><span id="who-name">…</span><span class="role" id="who-role"></span>
-      <a href="http://localhost:8002">Kraken console</a><a href="/">Shop</a><button id="sign-out">Sign out</button></div></header>
+      <a href="/">Shop</a><button id="sign-out">Sign out</button></div></header>
   <main>
     <h1>Store dashboard</h1>
     <div class="muted" id="portal-sub">Manage products and demo orders from one place.</div>
-    <div class="notice">Signed-in staff only. Employees can manage orders; admins can also manage products, user accounts and roles. Every action is recorded in the audit log. Data resets when the server restarts.</div>
+    <div class="notice">Signed-in staff only. Sellers can manage their own products, orders and reviews; admins can also manage every seller's products, user accounts and roles. Every action is recorded in the audit log. Data resets when the server restarts.</div>
     <div class="stats">
-      <div class="stat"><div class="stat-label">Active products</div><div class="stat-value" id="stat-products">—</div></div>
+      <div class="stat"><div class="stat-label" data-label-for="stat-products">Active products</div><div class="stat-value" id="stat-products">—</div></div>
       <div class="stat"><div class="stat-label">Orders</div><div class="stat-value" id="stat-orders">—</div></div>
       <div class="stat"><div class="stat-label">Demo sales</div><div class="stat-value" id="stat-sales">—</div></div>
     </div>
     <div id="message" role="status"></div>
+    <div id="status-banner"></div>
 
-    <section class="panel admin-only">
+    <section class="panel seller-only hidden">
+      <div class="panel-head"><h2>Your shop profile</h2></div>
+      <form id="shop-form">
+        <div class="form-grid">
+          <div class="wide"><label for="shop-name">Shop name (shown to customers)</label><input id="shop-name" required maxlength="80" /></div>
+          <div class="wide"><label for="shop-description">Shop description</label><textarea id="shop-description" maxlength="500" rows="2"></textarea></div>
+        </div>
+        <div class="form-actions"><button class="primary" type="submit">Save shop profile</button></div>
+      </form>
+    </section>
+
+    <section class="panel">
       <div class="panel-head"><h2>Products</h2><button class="primary" id="new-product">Add product</button></div>
       <div id="product-form-wrap" class="hidden">
         <form id="product-form">
           <div class="form-grid">
             <div><label for="product-name">Product name</label><input id="product-name" required maxlength="120" /></div>
             <div><label for="product-brand">Brand</label><input id="product-brand" required maxlength="80" /></div>
-            <div><label for="product-category">Category</label><input id="product-category" required maxlength="80" /></div>
+            <div><label for="product-category">Category</label><select id="product-category" required></select></div>
             <div><label for="product-price">Price (USD)</label><input id="product-price" type="number" min="0.01" step="0.01" required /></div>
             <div class="wide"><label for="product-image">Image URL</label><input id="product-image" type="url" required maxlength="1000" placeholder="https://..." /></div>
             <div class="wide"><label for="product-description">Description</label><textarea id="product-description" required maxlength="2000" rows="3"></textarea></div>
@@ -86,9 +107,15 @@
     </section>
 
     <section class="panel">
-      <div class="panel-head"><h2>Orders</h2><span class="muted">Update the demo fulfillment status</span></div>
-      <div class="table-wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Item</th><th>Total</th><th>Status</th><th>Update</th></tr></thead><tbody id="orders-table"></tbody></table></div>
+      <div class="panel-head"><h2>Orders</h2><span class="muted">Update fulfillment status<span class="admin-only"> &middot; refunds are admin-only</span></span></div>
+      <div class="table-wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Item</th><th>Total</th><th>Status</th><th>Update</th><th class="admin-only">Refund</th></tr></thead><tbody id="orders-table"></tbody></table></div>
     </section>
+
+    <section class="panel seller-only hidden">
+      <div class="panel-head"><h2>Payout history</h2><span class="muted" id="payout-commission-note"></span></div>
+      <div class="table-wrap"><table><thead><tr><th>Order</th><th>Sale price</th><th>Your payout</th><th>Status</th></tr></thead><tbody id="payout-table"></tbody></table></div>
+    </section>
+
     <section class="panel admin-only">
       <div class="panel-head"><h2>Users and roles</h2><button class="primary" id="new-user">Add user</button></div>
       <form id="user-form" class="hidden">
@@ -97,11 +124,39 @@
           <div><label for="u-email">Email</label><input id="u-email" type="email" required maxlength="120" /></div>
           <div><label for="u-username">Username</label><input id="u-username" required maxlength="30" /></div>
           <div><label for="u-password">Temporary password</label><input id="u-password" type="password" required minlength="8" /></div>
-          <div><label for="u-role">Role</label><select id="u-role"><option value="employee">Employee</option><option value="admin">Admin</option><option value="customer">Customer</option></select></div>
+          <div><label for="u-role">Role</label><select id="u-role"><option value="seller">Seller</option><option value="admin">Admin</option><option value="customer">Customer</option></select></div>
         </div>
         <div class="form-actions"><button type="button" id="cancel-user">Cancel</button><button class="primary" type="submit">Create user</button></div>
       </form>
-      <div class="table-wrap"><table><thead><tr><th>User</th><th>Email</th><th>Role</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead><tbody id="users-table"></tbody></table></div>
+      <div class="table-wrap"><table><thead><tr><th>User</th><th>Email</th><th>Role</th><th>Seller status</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead><tbody id="users-table"></tbody></table></div>
+    </section>
+
+    <section class="panel admin-only">
+      <div class="panel-head"><h2>Platform settings</h2></div>
+      <div class="mini-grid">
+        <div><label for="commission-input">Commission rate taken from every sale (%)</label><input id="commission-input" type="number" min="0" max="100" step="0.1" /></div>
+        <button class="primary" id="save-commission">Save</button>
+      </div>
+      <h2>Global categories</h2>
+      <div class="mini-grid">
+        <div><label for="category-input">New category name</label><input id="category-input" maxlength="60" /></div>
+        <button class="primary" id="add-category">Add category</button>
+      </div>
+      <div id="categories-list" class="muted" style="margin-bottom:18px"></div>
+      <h2>Promotions</h2>
+      <div class="form-grid" style="margin-bottom:10px">
+        <div><label for="promo-code">Code</label><input id="promo-code" maxlength="30" placeholder="e.g. WELCOME10" /></div>
+        <div><label for="promo-discount">Discount %</label><input id="promo-discount" type="number" min="1" max="100" step="1" /></div>
+      </div>
+      <div class="form-actions" style="justify-content:flex-start;margin-top:0;margin-bottom:16px"><button class="primary" id="add-promotion">Add promotion</button></div>
+      <div class="table-wrap"><table><thead><tr><th>Code</th><th>Discount</th><th>Created by</th><th></th></tr></thead><tbody id="promotions-table"></tbody></table></div>
+    </section>
+
+    <section class="panel admin-only">
+      <div class="panel-head"><h2>Platform-wide analytics</h2></div>
+      <div class="stats" id="analytics-stats"></div>
+      <h2 style="margin-top:18px">Revenue by seller</h2>
+      <div class="table-wrap"><table><thead><tr><th>Seller</th><th>Products</th><th>Orders</th><th>Revenue</th><th>Payout</th></tr></thead><tbody id="by-seller-table"></tbody></table></div>
     </section>
 
     <section class="panel admin-only">
@@ -109,6 +164,6 @@
       <div class="table-wrap" style="max-height:360px;overflow-y:auto"><table><thead><tr><th>Time</th><th>Event</th><th>User</th><th>Address</th><th>Detail</th></tr></thead><tbody id="audit-table"></tbody></table></div>
     </section>
   </main>
-  <script src="/static/admin.js?v=2"></script>
+  <script src="/static/admin.js?v=20261208a"></script>
 </body>
 </html>

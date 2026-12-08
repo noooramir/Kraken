@@ -454,7 +454,7 @@ body.activity-open { padding-right:360px; }
 .acct-head { display:flex; align-items:center; gap:12px; margin-bottom:18px; }
 .acct-av { width:46px; height:46px; border-radius:50%; background:var(--navy); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; }
 .role-pill { margin-left:auto; padding:4px 10px; border-radius:999px; font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; background:#e2e8f0; }
-.role-pill.admin { background:#fee2e2; color:#991b1b; } .role-pill.employee { background:#dbeafe; color:#1e40af; } .role-pill.customer { background:var(--green-bg); color:var(--green); }
+.role-pill.admin { background:#fee2e2; color:#991b1b; } .role-pill.seller { background:#dbeafe; color:#1e40af; } .role-pill.customer { background:var(--green-bg); color:var(--green); }
 .acct-links { display:flex; flex-wrap:wrap; gap:8px; margin-top:18px; padding-top:16px; border-top:1px solid var(--border); }
 .signin-note { background:var(--accent-bg); border-radius:8px; padding:10px 12px; font-size:13px; }
 .signin-note a { color:var(--accent); font-weight:700; }
@@ -468,7 +468,7 @@ body.activity-open { padding-right:360px; }
   <div class="wrap topbar-inner">
     <span>Free delivery on orders over $50</span>
     <span class="topbar-mid">7 day easy returns &middot; Cash on delivery available</span>
-    <span class="topbar-links"><a href="#/help">Help centre</a><a href="#/orders">Track order</a><a href="/admin" class="staff-only" style="display:none">Admin portal</a><a href="http://localhost:8002" class="staff-only" style="display:none">Kraken console</a></span>
+    <span class="topbar-links"><a href="#/help">Help centre</a><a href="#/orders">Track order</a><a href="/admin" class="staff-only" style="display:none">Admin portal</a></span>
   </div>
 </div>
 
@@ -824,13 +824,13 @@ body.activity-open { padding-right:360px; }
             <div class="pw-wrap"><input id="rg-pass" type="password" autocomplete="new-password" required /><button type="button" class="link-btn" onclick="togglePw('rg-pass', this)">Show</button></div>
             <div class="pw-meter"><i id="pw-bar"></i></div><small class="muted" id="pw-hint">At least 8 characters, with letters and numbers.</small></div>
           <button class="btn btn-cta btn-full" type="submit">Create customer account</button>
-          <p class="muted small">New accounts are customer accounts. Employee and admin accounts are created by an admin.</p>
+          <p class="muted small">New accounts are customer accounts. Seller and admin accounts are created by an admin.</p>
         </form>
         <div class="auth-err" id="auth-err"></div>
         <details class="demo-accounts"><summary>Demo accounts</summary>
           <table><tr><th>Role</th><th>Username</th><th>Password</th></tr>
             <tr><td>Admin</td><td>admin</td><td>Admin@2026</td></tr>
-            <tr><td>Employee</td><td>employee</td><td>Employee@2026</td></tr>
+            <tr><td>Seller</td><td>seller</td><td>Seller@2026</td></tr>
             <tr><td>Customer</td><td>customer</td><td>Customer@2026</td></tr></table></details>
         <p class="muted small">🔒 Passwords are stored hashed. Five wrong attempts lock sign in for one minute. Sessions end after 30 minutes of no activity.</p>
       </div>
@@ -849,7 +849,6 @@ body.activity-open { padding-right:360px; }
           <div class="acct-links">
             <a href="#/orders" class="btn btn-outline btn-sm">Your orders</a>
             <a href="/admin" class="btn btn-outline btn-sm staff-only" style="display:none">Open admin portal</a>
-            <a href="http://localhost:8002" class="btn btn-primary btn-sm staff-only" style="display:none">Open Kraken console</a>
             <button class="btn btn-sm btn-buy" onclick="signOut()">Sign out</button>
           </div>
         </div>
@@ -929,7 +928,7 @@ body.activity-open { padding-right:360px; }
     <div><h4>Get to know us</h4><a href="#/help">About AeroMart</a><a href="#/help">Careers</a><a href="#/help">Press</a></div>
     <div><h4>Shop with us</h4><a href="#/shop">All products</a><a href="#/shop?deals=1">Today's deals</a><a href="#/wishlist">Wishlist</a></div>
     <div><h4>Let us help you</h4><a href="#/account">Your account</a><a href="#/orders">Your orders</a><a href="#/help">Returns &amp; refunds</a></div>
-    <div><h4>Staff</h4><a href="/admin">Admin portal</a><a href="http://localhost:8002">Kraken console</a><a href="#/login">Staff sign in</a></div>
+    <div><h4>Staff</h4><a href="/admin">Staff portal</a><a href="#/login">Staff sign in</a></div>
   </div>
   <div class="footer-bottom">AeroMart &middot; Final year project demo store &middot; No real payments are processed</div>
 </footer>
@@ -947,6 +946,6 @@ body.activity-open { padding-right:360px; }
   </div>
 </div>
 
-<script src="/static/app.js?v=20261205b"></script>
+<script src="/static/app.js?v=20261208a"></script>
 </body>
 </html>

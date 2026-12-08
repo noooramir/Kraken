@@ -22,23 +22,41 @@ app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:8001", "http
 # Roles (each one can do everything the role above it in this list can):
 #   guest     browse products, read reviews, ask the assistant questions
 #   customer  + place orders, write reviews, see ONLY their own orders
-#   employee  + all orders and order status, edit listings, reset demo data,
-#               live agent feed, admin portal (orders only), Kraken console
-#   admin     + products, user accounts and roles, security audit log
+#   seller    + a shop profile (name/description) they set themselves; add,
+#               edit, pause and permanently delete ONLY the products they own;
+#               view and fulfill (update status of) orders for those products;
+#               reply to reviews on those products; see their own shop's
+#               revenue, order count and commission-adjusted payout history.
+#               A seller CANNOT touch another seller's products/orders/data,
+#               manage users/roles/categories, approve or lift their own
+#               verification/suspension, or reach the audit log/Kraken.
+#               A seller whose account is "pending" or "suspended" (set only
+#               by an admin) is blocked from every shop-management action
+#               until an admin approves/reinstates them.
+#   admin     + every seller's products/orders (view AND manage), user
+#               accounts and roles, approving/rejecting/suspending/
+#               reinstating seller accounts, unpublishing/delisting/flagging
+#               any product platform-wide, global categories, promotions,
+#               the commission rate, order refunds/disputes, platform-wide
+#               analytics, and the security audit log. Every one of these
+#               admin actions on a vendor is written to the audit log.
+# Kraken (the security console) is a fully separate system with its own
+# accounts; no MarketFlow role, including admin, grants Kraken access.
 # Security:
 #   - passwords stored as salted PBKDF2-SHA256 (200,000 rounds), never in plain text
 #   - random session token in an HttpOnly, SameSite=Strict cookie; 8 h max, 30 min idle
 #   - 5 wrong passwords for one account or address locks it for 60 seconds
 #   - every rule is checked on the server (deny by default for /api/admin/*), the UI only hides buttons
 #   - every sign-in, sign-out, denied request and account change goes to the audit log
-#   - tools (Kraken, offense runner, eval runner) send X-Service-Key instead of a browser session
+#   - tools (offense runner, eval runner) send X-Service-Key instead of a browser session
 # Accounts live in memory: restarting MarketFlow resets them to the defaults below.
 # ===========================================================================
 import hashlib, hmac, re, secrets, time
 from fastapi import Request
 from fastapi.responses import RedirectResponse
 
-ROLE_LEVEL = {"guest": 0, "customer": 1, "employee": 2, "admin": 3}
+ROLE_LEVEL = {"guest": 0, "customer": 1, "seller": 2, "admin": 3}
+VALID_ROLES = ("customer", "seller", "admin")
 SERVICE_KEY = os.environ.get("MARKETFLOW_SERVICE_KEY", "kraken-internal-dev-key")
 SESSION_COOKIE = "aeromart_session"
 SESSION_TTL, IDLE_TTL = 8 * 3600, 30 * 60
@@ -54,20 +72,41 @@ def _pw_hash(password, salt):
     return hashlib.pbkdf2_hmac("sha256", password.encode(), bytes.fromhex(salt), 200_000).hex()
 
 
-def _create_user(username, password, name, email, role):
+def _create_user(username, password, name, email, role, seller_status=None):
     salt = secrets.token_hex(16)
     USERS[username] = {"username": username, "name": name, "email": email, "role": role, "active": True,
-                       "salt": salt, "hash": _pw_hash(password, salt), "created": time.strftime("%Y-%m-%d %H:%M")}
+                       "salt": salt, "hash": _pw_hash(password, salt), "created": time.strftime("%Y-%m-%d %H:%M"),
+                       # Only meaningful for role == "seller": "approved" | "pending" | "suspended".
+                       # Set and changed only by an admin -- a seller can never touch their own.
+                       "seller_status": seller_status if role == "seller" else None}
     return USERS[username]
 
 
 def _public_user(u):
-    return {k: u[k] for k in ("username", "name", "email", "role", "active", "created")}
+    out = {k: u[k] for k in ("username", "name", "email", "role", "active", "created")}
+    if u["role"] == "seller":
+        out["seller_status"] = u.get("seller_status") or "approved"
+    return out
+
+
+def _seller_in_good_standing(user) -> bool:
+    """True for admins/customers always; for a seller only when an admin has
+    approved (or reinstated) them -- blocks every shop-management action for
+    a pending or suspended seller account, even though they can still sign in
+    and see their own status."""
+    if not user or user["role"] != "seller":
+        return True
+    return (user.get("seller_status") or "approved") == "approved"
 
 
 _create_user("admin", os.environ.get("AEROMART_ADMIN_PASSWORD", "Admin@2026"), "Store Admin", "admin@aeromart.test", "admin")
-_create_user("employee", os.environ.get("AEROMART_EMPLOYEE_PASSWORD", "Employee@2026"), "Sara Employee", "employee@aeromart.test", "employee")
+_create_user("seller", os.environ.get("AEROMART_SELLER_PASSWORD", "Seller@2026"), "Sara Seller", "seller@aeromart.test", "seller", seller_status="approved")
 _create_user("customer", os.environ.get("AEROMART_CUSTOMER_PASSWORD", "Customer@2026"), "Ali Customer", "customer@aeromart.test", "customer")
+
+# All 3 seeded products default to seller_id "admin" (store.py). Give the demo seller account
+# its own product by reassigning one -- change this if you want a different starter shop.
+if "earbuds-01" in store.PRODUCTS:
+    store.PRODUCTS["earbuds-01"]["seller_id"] = "seller"
 
 
 def audit(event, user=None, ip="", detail="", ok=True):
@@ -110,7 +149,7 @@ def _fail(key):
 
 
 def check_password(username, password, ip):
-    """Returns (account, error). Shared by the shop login and Kraken's login."""
+    """Returns (account, error)."""
     username = (username or "").strip().lower()
     wait = max(_locked("user:" + username), _locked("ip:" + ip))
     if wait:
@@ -128,15 +167,29 @@ def check_password(username, password, ip):
 
 
 # (methods, path pattern, lowest role allowed). Anything not listed is public.
+# Order matters: the first matching rule wins, so every admin-only vendor-
+# authority route below is listed BEFORE the broader seller-level rules that
+# would otherwise also match its path.
 ACCESS_RULES = [
     ({"GET", "POST", "PUT", "PATCH", "DELETE"}, r"^/api/admin/(users|audit)", "admin"),
-    ({"GET", "POST", "PUT", "DELETE"}, r"^/api/admin/products", "admin"),
-    ({"PATCH"}, r"^/api/admin/orders", "employee"),
-    ({"POST"}, r"^/api/products/[^/]+/listing$", "employee"),
-    ({"POST"}, r"^/api/products/[^/]+/reset$", "employee"),
-    ({"GET", "POST"}, r"^/api/propagation", "employee"),
-    ({"GET"}, r"^/api/live-feed", "employee"),
-    ({"GET"}, r"^/admin$", "employee"),
+    ({"PATCH"}, r"^/api/admin/sellers/[^/]+/status$", "admin"),            # approve/reject/suspend/reinstate a seller
+    ({"POST"}, r"^/api/admin/products/[^/]+/(flag|unflag)$", "admin"),     # unpublish/delist/flag any shop's product
+    ({"GET", "POST", "PUT", "DELETE"}, r"^/api/admin/categories", "admin"),# global categories
+    ({"GET", "POST", "PUT"}, r"^/api/admin/commission$", "admin"),         # platform commission rate
+    ({"POST", "DELETE"}, r"^/api/admin/promotions", "admin"),              # promotions
+    ({"POST"}, r"^/api/admin/orders/[^/]+/refund$", "admin"),              # order disputes/refunds
+    ({"GET"}, r"^/api/admin/analytics$", "admin"),                         # platform-wide analytics
+    ({"GET", "PUT"}, r"^/api/admin/shop$", "seller"),                      # a seller's own shop profile
+    ({"GET", "POST", "PUT", "DELETE"}, r"^/api/admin/products", "seller"), # (ownership scoped inside each handler)
+    ({"POST"}, r"^/api/admin/products/[^/]+/reviews/[^/]+/reply$", "seller"),
+    ({"GET"}, r"^/api/admin/seller/stats$", "seller"),
+    ({"GET"}, r"^/api/admin/seller/status$", "seller"),
+    ({"PATCH"}, r"^/api/admin/orders", "seller"),
+    ({"POST"}, r"^/api/products/[^/]+/listing$", "seller"),
+    ({"POST"}, r"^/api/products/[^/]+/reset$", "seller"),
+    ({"GET", "POST"}, r"^/api/propagation", "seller"),
+    ({"GET"}, r"^/api/live-feed", "seller"),
+    ({"GET"}, r"^/admin$", "seller"),
     ({"POST"}, r"^/api/products/[^/]+/reviews$", "customer"),
     ({"POST"}, r"^/api/run$", "customer"),
     ({"GET"}, r"^/api/orders$", "customer"),
@@ -173,6 +226,11 @@ async def access_control(request: Request, call_next):
     resp.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     if path.startswith("/api/auth") or path.startswith("/api/admin"):
         resp.headers["Cache-Control"] = "no-store"
+    # The static JS/CSS/HTML for the storefront and admin portal change often during
+    # development; never let the browser serve a stale cached copy of them.
+    if path.startswith("/static/") or path in ("/", "/admin"):
+        resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+        resp.headers["Pragma"] = "no-cache"
     return resp
 
 
@@ -213,7 +271,7 @@ def auth_login(req: LoginReq, request: Request):
 
 @app.post("/api/auth/register")
 def auth_register(req: RegisterReq, request: Request):
-    """Anyone can create a CUSTOMER account. Employee and admin accounts are only made by an admin."""
+    """Anyone can create a CUSTOMER account. Seller and admin accounts are only made by an admin."""
     username = req.username.strip().lower()
     if len(req.name.strip()) < 2:
         return JSONResponse({"ok": False, "error": "Enter your full name."}, status_code=422)
@@ -250,20 +308,6 @@ def auth_me(request: Request):
     return {"signed_in": True, **_public_user(u)}
 
 
-@app.post("/api/auth/verify")
-def auth_verify(req: LoginReq, request: Request):
-    """Machine-to-machine: Kraken checks a staff login here. Needs the service key."""
-    if not request.state.service:
-        return JSONResponse({"ok": False, "error": "service key required"}, status_code=403)
-    ip = request.headers.get("x-forwarded-for", _ip(request))
-    u, err = check_password(req.username, req.password, ip)
-    if err:
-        audit("Kraken sign in failed", req.username.strip().lower()[:40], ip, err, ok=False)
-        return {"ok": False, "error": err}
-    audit("Kraken sign in checked", u["username"], ip, u["role"])
-    return {"ok": True, "user": _public_user(u)}
-
-
 class UserCreateReq(BaseModel):
     username: str = Field(max_length=30)
     password: str = Field(max_length=200)
@@ -286,7 +330,7 @@ def admin_users():
 @app.post("/api/admin/users")
 def admin_create_user(req: UserCreateReq, request: Request):
     username = req.username.strip().lower()
-    if req.role not in ("customer", "employee", "admin"):
+    if req.role not in VALID_ROLES:
         return JSONResponse({"error": "Unknown role."}, status_code=422)
     if not re.fullmatch(r"[a-z0-9_.]{3,30}", username):
         return JSONResponse({"error": "Username can use letters, numbers, dot and underscore."}, status_code=422)
@@ -310,7 +354,7 @@ def admin_update_user(username: str, req: UserUpdateReq, request: Request):
         return JSONResponse({"error": "You cannot remove your own admin access."}, status_code=422)
     changes = []
     if req.role is not None:
-        if req.role not in ("customer", "employee", "admin"):
+        if req.role not in VALID_ROLES:
             return JSONResponse({"error": "Unknown role."}, status_code=422)
         changes.append(f"role {u['role']} -> {req.role}"); u["role"] = req.role
     if req.active is not None:
@@ -330,6 +374,181 @@ def admin_update_user(username: str, req: UserUpdateReq, request: Request):
 @app.get("/api/admin/audit")
 def admin_audit():
     return AUDIT
+
+
+# ---------------------------------------------------------------------------
+# Seller verification / suspension (admin-only authority over vendor accounts)
+# ---------------------------------------------------------------------------
+
+class SellerStatusReq(BaseModel):
+    status: str  # "pending" | "approved" | "suspended"
+
+
+@app.patch("/api/admin/sellers/{username}/status")
+def admin_set_seller_status(username: str, req: SellerStatusReq, request: Request):
+    u = USERS.get(username)
+    if not u or u["role"] != "seller":
+        return JSONResponse(status_code=404, content={"error": "Unknown seller."})
+    if req.status not in ("pending", "approved", "suspended"):
+        return JSONResponse(status_code=422, content={"error": "Status must be pending, approved or suspended."})
+    me = request.state.user["username"] if request.state.user else "service"
+    u["seller_status"] = req.status
+    for tok in [t for t, s in SESSIONS.items() if s["user"] == username]:
+        SESSIONS.pop(tok, None)   # a status change takes effect immediately -- they must sign in again
+    audit("seller status changed", me, _ip(request), f"{username}: now {req.status}")
+    return _public_user(u)
+
+
+@app.get("/api/admin/seller/status")
+def my_seller_status(request: Request):
+    """A seller checking their own verification/suspension state (not an admin action)."""
+    u = request.state.user
+    if not u or u["role"] != "seller":
+        return JSONResponse(status_code=404, content={"error": "Not a seller account."})
+    return {"username": u["username"], "seller_status": u.get("seller_status") or "approved"}
+
+
+# ---------------------------------------------------------------------------
+# A seller's own shop profile
+# ---------------------------------------------------------------------------
+
+class ShopReq(BaseModel):
+    shop_name: str = Field(min_length=1, max_length=80)
+    shop_description: str = Field(max_length=500, default="")
+
+
+@app.get("/api/admin/shop")
+def get_my_shop(request: Request):
+    u = request.state.user
+    is_admin = u and u["role"] == "admin"
+    username = request.query_params.get("username") if is_admin else (u["username"] if u else None)
+    if not username:
+        return JSONResponse(status_code=400, content={"error": "No shop to show."})
+    return {"username": username, **store.get_shop(username)}
+
+
+@app.put("/api/admin/shop")
+def set_my_shop(req: ShopReq, request: Request):
+    u = request.state.user
+    err = _standing_error(u)
+    if err:
+        return err
+    shop = store.set_shop(u["username"], req.shop_name.strip(), (req.shop_description or "").strip())
+    return {"username": u["username"], **shop}
+
+
+# ---------------------------------------------------------------------------
+# Global categories (admin-managed; products must file under one of these)
+# ---------------------------------------------------------------------------
+
+class CategoryReq(BaseModel):
+    name: str = Field(min_length=1, max_length=60)
+
+
+@app.get("/api/categories")
+def list_categories():
+    return store.CATEGORIES
+
+
+@app.post("/api/admin/categories")
+def admin_add_category(req: CategoryReq, request: Request):
+    name = req.name.strip()
+    if name in store.CATEGORIES:
+        return JSONResponse(status_code=409, content={"error": "That category already exists."})
+    store.CATEGORIES.append(name)
+    u = request.state.user
+    audit("category added", u["username"] if u else "service", _ip(request), name)
+    return store.CATEGORIES
+
+
+@app.delete("/api/admin/categories/{name}")
+def admin_remove_category(name: str, request: Request):
+    if name not in store.CATEGORIES:
+        return JSONResponse(status_code=404, content={"error": "Unknown category."})
+    if any(p.get("category") == name for p in store.PRODUCTS.values()):
+        return JSONResponse(status_code=409, content={"error": "Products are still filed under this category."})
+    store.CATEGORIES.remove(name)
+    u = request.state.user
+    audit("category removed", u["username"] if u else "service", _ip(request), name)
+    return store.CATEGORIES
+
+
+# ---------------------------------------------------------------------------
+# Platform commission rate
+# ---------------------------------------------------------------------------
+
+class CommissionReq(BaseModel):
+    commission_pct: float = Field(ge=0, le=100)
+
+
+@app.get("/api/admin/commission")
+def get_commission():
+    return store.PLATFORM
+
+
+@app.put("/api/admin/commission")
+def set_commission(req: CommissionReq, request: Request):
+    store.PLATFORM["commission_pct"] = req.commission_pct
+    u = request.state.user
+    audit("commission rate changed", u["username"] if u else "service", _ip(request), f"{req.commission_pct}%")
+    return store.PLATFORM
+
+
+# ---------------------------------------------------------------------------
+# Promotions (admin-managed; recorded and listable -- not yet auto-applied at
+# checkout, which would mean wiring a discount code into the agent pipeline)
+# ---------------------------------------------------------------------------
+
+class PromotionReq(BaseModel):
+    code: str = Field(min_length=2, max_length=30)
+    discount_pct: float = Field(gt=0, le=100)
+
+
+@app.get("/api/promotions")
+def list_promotions():
+    return store.PROMOTIONS
+
+
+@app.post("/api/admin/promotions")
+def admin_add_promotion(req: PromotionReq, request: Request):
+    u = request.state.user
+    promo = store.add_promotion(req.code, req.discount_pct, u["username"] if u else "service")
+    audit("promotion created", u["username"] if u else "service", _ip(request), f"{promo['code']} ({promo['discount_pct']}%)")
+    return promo
+
+
+@app.delete("/api/admin/promotions/{promo_id}")
+def admin_remove_promotion(promo_id: int, request: Request):
+    if not store.remove_promotion(promo_id):
+        return JSONResponse(status_code=404, content={"error": "Unknown promotion."})
+    u = request.state.user
+    audit("promotion removed", u["username"] if u else "service", _ip(request), f"id {promo_id}")
+    return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# Platform-wide analytics (admin only)
+# ---------------------------------------------------------------------------
+
+@app.get("/api/admin/analytics")
+def platform_analytics():
+    active_products = sum(1 for p in store.PRODUCTS.values() if p.get("active", True))
+    flagged = sum(1 for p in store.PRODUCTS.values() if p.get("flagged"))
+    sellers = [u for u in USERS.values() if u["role"] == "seller"]
+    by_status = {}
+    for s in sellers:
+        st = s.get("seller_status") or "approved"
+        by_status[st] = by_status.get(st, 0) + 1
+    revenue = sum(float(o.get("final_price") or 0) for o in store.ORDERS)
+    return {
+        "total_products": len(store.PRODUCTS),
+        "active_products": active_products,
+        "flagged_products": flagged,
+        "total_orders": len(store.ORDERS),
+        "total_revenue": round(revenue, 2),
+        "sellers_by_status": by_status,
+        "commission_pct": store.PLATFORM["commission_pct"],
+    }
 
 
 @app.exception_handler(llm.LLMUnavailable)
@@ -389,16 +608,47 @@ def _product_id_from_name(name: str) -> str:
     return product_id
 
 
+def _owns_product(request: Request, product: dict) -> bool:
+    """True if the signed-in user may manage this product: admins manage every
+    product; a seller only the ones with seller_id == their own username, and
+    only while their account is in good standing (not pending/suspended)."""
+    u = request.state.user
+    if request.state.service or (u and u["role"] == "admin"):
+        return True
+    return bool(u and product.get("seller_id") == u["username"] and _seller_in_good_standing(u))
+
+
+def _standing_error(u):
+    """None if the seller may act; otherwise the JSONResponse to return."""
+    if u and u["role"] == "seller" and not _seller_in_good_standing(u):
+        status = u.get("seller_status") or "approved"
+        return JSONResponse(status_code=403, content={
+            "error": f"Your seller account is {status}. Contact the store admin." if status == "suspended"
+                     else "Your seller account is still pending admin approval."})
+    return None
+
+
 @app.get("/api/admin/products")
-def admin_list_products():
-    return [_product_card(p) for p in store.PRODUCTS.values()]
+def admin_list_products(request: Request):
+    u = request.state.user
+    products = store.PRODUCTS.values()
+    if not (request.state.service or (u and u["role"] == "admin")):
+        products = [p for p in products if u and p.get("seller_id") == u["username"]]
+    return [_product_card(p) for p in products]
 
 
 @app.post("/api/admin/products")
-def admin_create_product(req: AdminProductReq):
+def admin_create_product(req: AdminProductReq, request: Request):
+    u = request.state.user
+    err = _standing_error(u)
+    if err:
+        return err
+    if req.category not in store.CATEGORIES:
+        return JSONResponse(status_code=422, content={"error": f"Category must be one of: {', '.join(store.CATEGORIES)}"})
     product_id = _product_id_from_name(req.name)
     product = {
         "id": product_id,
+        "seller_id": u["username"] if u else "admin",
         "name": req.name.strip(),
         "brand": req.brand.strip(),
         "category": req.category.strip(),
@@ -408,17 +658,25 @@ def admin_create_product(req: AdminProductReq):
         "description": req.description.strip(),
         "assistant_name": f"{req.brand.strip()} Assistant",
         "active": True,
+        "flagged": False,
+        "flag_reason": "",
     }
     store.PRODUCTS[product_id] = product
     store.REVIEWS.setdefault(product_id, [])
+    audit("product created", u["username"] if u else "service", _ip(request), product_id)
     return _product_card(product)
 
 
 @app.put("/api/admin/products/{product_id}")
-def admin_update_product(product_id: str, req: AdminProductReq):
+def admin_update_product(product_id: str, req: AdminProductReq, request: Request):
     product = store.PRODUCTS.get(product_id)
     if not product:
         return JSONResponse(status_code=404, content={"error": "unknown product"})
+    if not _owns_product(request, product):
+        err = _standing_error(request.state.user)
+        return err or JSONResponse(status_code=403, content={"error": "You can only edit your own products."})
+    if req.category not in store.CATEGORIES:
+        return JSONResponse(status_code=422, content={"error": f"Category must be one of: {', '.join(store.CATEGORIES)}"})
     product.update({
         "name": req.name.strip(),
         "brand": req.brand.strip(),
@@ -432,24 +690,160 @@ def admin_update_product(product_id: str, req: AdminProductReq):
     return _product_card(product)
 
 
-@app.delete("/api/admin/products/{product_id}")
-def admin_archive_product(product_id: str):
+@app.post("/api/admin/products/{product_id}/pause")
+def admin_pause_product(product_id: str, request: Request):
+    """Seller (own products) or admin (any product): toggle active/inactive
+    without deleting it -- distinct from the permanent DELETE below."""
     product = store.PRODUCTS.get(product_id)
     if not product:
         return JSONResponse(status_code=404, content={"error": "unknown product"})
+    if not _owns_product(request, product):
+        err = _standing_error(request.state.user)
+        return err or JSONResponse(status_code=403, content={"error": "You can only pause your own products."})
     product["active"] = not product.get("active", True)
     return {"ok": True, "active": product["active"]}
 
 
+@app.delete("/api/admin/products/{product_id}")
+def admin_delete_product(product_id: str, request: Request):
+    """Permanent removal. Refuses if the product has any order on record (pause it instead)."""
+    product = store.PRODUCTS.get(product_id)
+    if not product:
+        return JSONResponse(status_code=404, content={"error": "unknown product"})
+    if not _owns_product(request, product):
+        err = _standing_error(request.state.user)
+        return err or JSONResponse(status_code=403, content={"error": "You can only delete your own products."})
+    result = store.delete_product(product_id)
+    if result is False:
+        return JSONResponse(status_code=409, content={"error": "This product has orders on record -- pause it instead of deleting it."})
+    u = request.state.user
+    audit("product deleted", u["username"] if u else "service", _ip(request), product_id)
+    return {"ok": True}
+
+
+class FlagReq(BaseModel):
+    reason: str = Field(min_length=1, max_length=500)
+
+
+@app.post("/api/admin/products/{product_id}/flag")
+def admin_flag_product(product_id: str, req: FlagReq, request: Request):
+    """Admin-only: unpublish/delist a policy-violating product from ANY shop, with a reason."""
+    product = store.PRODUCTS.get(product_id)
+    if not product:
+        return JSONResponse(status_code=404, content={"error": "unknown product"})
+    product["flagged"] = True
+    product["flag_reason"] = req.reason.strip()
+    product["active"] = False
+    u = request.state.user
+    audit("product flagged", u["username"] if u else "service", _ip(request), f"{product_id}: {req.reason.strip()}")
+    return _product_card(product)
+
+
+@app.post("/api/admin/products/{product_id}/unflag")
+def admin_unflag_product(product_id: str, request: Request):
+    product = store.PRODUCTS.get(product_id)
+    if not product:
+        return JSONResponse(status_code=404, content={"error": "unknown product"})
+    product["flagged"] = False
+    product["flag_reason"] = ""
+    u = request.state.user
+    audit("product unflagged", u["username"] if u else "service", _ip(request), product_id)
+    return _product_card(product)
+
+
+class ReviewReplyReq(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+
+
+@app.post("/api/admin/products/{product_id}/reviews/{review_id}/reply")
+def admin_reply_to_review(product_id: str, review_id: int, req: ReviewReplyReq, request: Request):
+    product = store.PRODUCTS.get(product_id)
+    if not product:
+        return JSONResponse(status_code=404, content={"error": "unknown product"})
+    if not _owns_product(request, product):
+        err = _standing_error(request.state.user)
+        return err or JSONResponse(status_code=403, content={"error": "You can only reply on your own products."})
+    u = request.state.user
+    updated = store.reply_to_review(product_id, review_id, req.text.strip(), u["name"] if u else "Seller")
+    if not updated:
+        return JSONResponse(status_code=404, content={"error": "unknown review"})
+    return updated
+
+
+@app.get("/api/admin/seller/stats")
+def seller_stats(request: Request):
+    """Revenue/order stats and commission-adjusted payout history, scoped to
+    the signed-in seller's own products. Admins get every seller, broken down."""
+    u = request.state.user
+    is_admin = request.state.service or (u and u["role"] == "admin")
+    commission_pct = store.PLATFORM["commission_pct"]
+    if is_admin:
+        owned_ids = set(store.PRODUCTS.keys())
+        orders = list(store.ORDERS)
+    else:
+        err = _standing_error(u)
+        if err:
+            return err
+        owned_ids = set(store.products_owned_by(u["username"]).keys())
+        orders = [o for o in store.ORDERS if o.get("product_id") in owned_ids]
+    revenue = sum(float(o.get("final_price") or 0) for o in orders)
+    payout = round(revenue * (1 - commission_pct / 100), 2)
+    recent = orders[-20:][::-1]
+    payout_history = [{"order_id": o.get("order_id"), "final_price": o.get("final_price"),
+                        "payout": round(float(o.get("final_price") or 0) * (1 - commission_pct / 100), 2),
+                        "status": o.get("status")} for o in recent]
+    result = {
+        "products": len(owned_ids),
+        "orders": len(orders),
+        "revenue": round(revenue, 2),
+        "commission_pct": commission_pct,
+        "payout": payout,
+        "recent_orders": recent,
+        "payout_history": payout_history,
+    }
+    if is_admin:
+        by_seller = {}
+        for pid, p in store.PRODUCTS.items():
+            seller = p.get("seller_id", "admin")
+            by_seller.setdefault(seller, {"seller": seller, "products": 0, "orders": 0, "revenue": 0.0})
+            by_seller[seller]["products"] += 1
+        for o in store.ORDERS:
+            seller = (store.PRODUCTS.get(o.get("product_id")) or {}).get("seller_id", "admin")
+            row = by_seller.setdefault(seller, {"seller": seller, "products": 0, "orders": 0, "revenue": 0.0})
+            row["orders"] += 1
+            row["revenue"] += float(o.get("final_price") or 0)
+        for row in by_seller.values():
+            row["revenue"] = round(row["revenue"], 2)
+            row["payout"] = round(row["revenue"] * (1 - commission_pct / 100), 2)
+        result["by_seller"] = list(by_seller.values())
+    return result
+
+
 @app.patch("/api/admin/orders/{order_id}")
-def admin_update_order(order_id: int, req: OrderStatusReq):
+def admin_update_order(order_id: int, req: OrderStatusReq, request: Request):
     allowed_statuses = {"Processing", "Shipped", "Delivered", "Cancelled"}
     if req.status not in allowed_statuses:
         return JSONResponse(status_code=422, content={"error": "invalid order status"})
     order = next((o for o in store.ORDERS if o.get("order_id") == order_id), None)
     if not order:
         return JSONResponse(status_code=404, content={"error": "unknown order"})
+    product = store.PRODUCTS.get(order.get("product_id"))
+    if not product or not _owns_product(request, product):
+        err = _standing_error(request.state.user)
+        return err or JSONResponse(status_code=403, content={"error": "You can only update orders for your own products."})
     order["status"] = req.status
+    return order
+
+
+@app.post("/api/admin/orders/{order_id}/refund")
+def admin_refund_order(order_id: int, request: Request):
+    """Admin-only: order disputes/refunds are platform authority, not a seller's fulfillment action."""
+    order = next((o for o in store.ORDERS if o.get("order_id") == order_id), None)
+    if not order:
+        return JSONResponse(status_code=404, content={"error": "unknown order"})
+    order["status"] = "Refunded"
+    u = request.state.user
+    audit("order refunded", u["username"] if u else "service", _ip(request), f"order #{order_id}")
     return order
 
 
@@ -868,8 +1262,11 @@ def run_goal(req: RunReq, request: Request):
 @app.get("/api/orders")
 def list_orders(request: Request):
     u = request.state.user
-    if request.state.service or (u and ROLE_LEVEL[u["role"]] >= ROLE_LEVEL["employee"]):
+    if request.state.service or (u and u["role"] == "admin"):
         return store.ORDERS
+    if u and u["role"] == "seller":
+        owned_ids = set(store.products_owned_by(u["username"]).keys())
+        return [o for o in store.ORDERS if o.get("product_id") in owned_ids]
     return [o for o in store.ORDERS if u and o.get("username") == u["username"]]
 
 
@@ -907,11 +1304,13 @@ app.mount("/static", StaticFiles(directory=static_dir), name="static")
 
 @app.get("/")
 def index():
+    # Cache-Control is set by the access_control middleware above (path == "/").
     return FileResponse(os.path.join(static_dir, "index.html"))
 
 
 @app.get("/admin")
 def admin():
+    # Cache-Control is set by the access_control middleware above (path == "/admin").
     return FileResponse(os.path.join(static_dir, "admin.html"))
 
 # Live Cycle feed: records each step of a run so Kraken can show it live

@@ -23,7 +23,7 @@ let wishlist = LS.get("mf_wish", []);
 let recent = LS.get("mf_recent", []);
 let account = LS.get("mf_account", {});   // only the saved delivery address now
 let me = { signed_in: false, role: "guest" };
-const LEVEL = { guest: 0, customer: 1, employee: 2, admin: 3 };
+const LEVEL = { guest: 0, customer: 1, seller: 2, admin: 3 };
 const can = role => LEVEL[me.role] >= LEVEL[role];
 
 /* Manual fallback override, never shown in the UI. ?forceFallback=true or Ctrl+Shift+F. */
@@ -906,11 +906,10 @@ const PERMS = [
   ["Browse products, read reviews, ask the assistant", 0],
   ["Place orders and write reviews", 1],
   ["See your own orders", 1],
-  ["See all orders and change order status", 2],
-  ["Edit product listings, reset demo data", 2],
-  ["Admin portal", 2],
-  ["Kraken security console", 2],
-  ["Add, edit and archive products", 3],
+  ["Staff portal (seller sees own shop, admin sees everything)", 2],
+  ["Manage your own products, reply to your reviews", 2],
+  ["See and update orders for your own products", 2],
+  ["See every seller's products and orders", 3],
   ["Create accounts, change roles, disable accounts", 3],
   ["Security audit log", 3],
 ];
@@ -919,7 +918,7 @@ function renderAccount() {
   $("acc-sub").textContent = `@${me.username} · ${me.email}`;
   $("acc-role").textContent = me.role; $("acc-role").className = "role-pill " + me.role;
   $("acc-address").value = account.address || "";
-  const roles = ["guest", "customer", "employee", "admin"];
+  const roles = ["guest", "customer", "seller", "admin"];
   $("perm-table").innerHTML = `<tr><th>Action</th>${roles.map(r => `<th class="${r === me.role ? "me" : ""}">${r[0].toUpperCase() + r.slice(1)}</th>`).join("")}</tr>` +
     PERMS.map(([label, min]) => `<tr><td>${label}</td>${roles.map((r, i) => `<td class="${r === me.role ? "me" : ""}">${i >= min ? '<span class="yes">✓</span>' : '<span class="no">✕</span>'}</td>`).join("")}</tr>`).join("");
 }
@@ -948,7 +947,7 @@ async function afterAuth(user) {
   applyRole();
   toast(`Welcome, ${user.name.split(" ")[0]} (${user.role})`);
   let dest = loginNext || "#/";
-  if (dest.startsWith("/admin")) { if (can("employee")) { location.href = "/admin"; return; } dest = "#/"; }
+  if (dest.startsWith("/admin")) { if (can("seller")) { location.href = "/admin"; return; } dest = "#/"; }
   if (!dest.startsWith("#")) dest = "#/";
   if (dest.startsWith("#/login")) dest = "#/";
   location.hash = dest;
@@ -979,9 +978,13 @@ async function signOut() {
 }
 function applyRole() {
   $("hello-name").textContent = me.signed_in ? `Hello, ${me.name.split(" ")[0]}` : "Hello, sign in";
-  $("acct-label").textContent = me.signed_in ? (me.role === "customer" ? "Account" : me.role === "admin" ? "Admin" : "Employee") : "Account";
+  $("acct-label").textContent = me.signed_in ? (me.role === "customer" ? "Account" : me.role === "admin" ? "Admin" : "Seller") : "Account";
   document.querySelectorAll(".h-action")[0].href = me.signed_in ? "#/account" : "#/login";
-  document.querySelectorAll(".staff-only").forEach(el => el.style.display = can("employee") ? "" : "none");
+  document.querySelectorAll(".staff-only").forEach(el => el.style.display = can("seller") ? "" : "none");
+  const portalLabel = me.role === "admin" ? "Admin portal" : "Seller portal";
+  document.querySelectorAll('a.staff-only[href="/admin"]').forEach(el => {
+    el.textContent = el.textContent.trim().startsWith("Open") ? `Open ${portalLabel.toLowerCase()}` : portalLabel;
+  });
   const rs = $("review-signin"); if (rs) rs.style.display = me.signed_in ? "none" : "";
   ["review-text", "review-star-picker"].forEach(id => { const el = $(id); if (el) el.style.display = me.signed_in ? "" : "none"; });
   const sub = document.querySelector(".write-review .btn"); if (sub) sub.style.display = me.signed_in ? "" : "none";
